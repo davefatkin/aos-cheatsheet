@@ -74,6 +74,16 @@ def _sides(side: str | None) -> list[str]:
     return [ANY] if side in (None, "any") else [YOUR] if side == "your" else [ENEMY]
 
 
+def app_label(app: str, version_line: str) -> str:
+    """'GW app 1.42.0, data 514' from the export's version lines."""
+    name = {"gw": "GW app", "sigdex": "Sigdex"}.get(app, app)
+    fields = dict(re.findall(r"([A-Za-z ]+?):\s*([^|]+)", version_line))
+    fields = {k.strip().lower(): v.strip() for k, v in fields.items()}
+    version = fields.get("app") or fields.get("app version")
+    data = fields.get("data") or fields.get("data version")
+    return name + (f" {version}" if version else "") + (f", data {data}" if data else "")
+
+
 def _without_core(item):
     item = copy.deepcopy(item)
     ws = getattr(item, "warscroll", item)
@@ -186,7 +196,7 @@ def build_sheet(army: Army, core: list[Ability], opts: Options, footer: str) -> 
         "formation": spec.formation or "",
         "points": f"{spec.points}/{spec.limit}" if spec.points is not None else "",
         "drops": str(spec.drops or ""),
-        "app": {"gw": "GW app", "sigdex": "Sigdex"}.get(spec.app, spec.app) + (f" {spec.app_version}" if spec.app_version else ""),
+        "app": app_label(spec.app, spec.app_version),
     }
     warscrolls = ([*army.units, *army.manifestations, *army.terrain] if opts.warscrolls else [])
     if not opts.core:  # core keyword rules (Champion, Musician...) go with the core rules

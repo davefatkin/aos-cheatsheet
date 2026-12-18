@@ -154,3 +154,10 @@ def test_core_keyword_rules_follow_the_core_setting(army):
     assert "Champion" in passives(build_sheet(army, [], Options(core=True), ""))
     assert "Champion" not in passives(build_sheet(army, [], Options(core=False), ""))
     assert "Test Passive" in passives(build_sheet(army, [], Options(core=False), ""))
+
+
+def test_header_app_version_is_tidy(army):
+    from aoscs.layout import app_label
+    assert app_label("gw", "App: 1.42.0 | Data: 514") == "GW app 1.42.0, data 514"
+    assert app_label("sigdex", "App Version: 26.1.1 | Server Version: 4.2.4 | Data Version: v38") == "Sigdex 26.1.1, data v38"
+    assert app_label("gw", "") == "GW app"

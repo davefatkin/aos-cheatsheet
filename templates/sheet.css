@@ -13,7 +13,7 @@ header.top {
   display: flex; flex-wrap: wrap; gap: 0 1.2em; align-items: baseline;
   border-bottom: 1.2pt solid #000; padding-bottom: 1.5pt; margin-bottom: 3pt;
 }
-header.top .name { font-size: {{FONT_H}}pt; font-weight: 700; }
+header.top .name { font-size: {{FONT_H}}pt; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
 header.top .meta { color: #222; }
 h2 {
   font-size: {{FONT_H}}pt; text-transform: uppercase; letter-spacing: 0.04em;

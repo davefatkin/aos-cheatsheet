@@ -62,3 +62,23 @@ def test_fit_steps_down_then_overflows_at_three_columns(tmp_path):
 def test_pinned_columns(tmp_path):
     r = fit(lambda c, f: doc(c, f, paragraphs=20), tmp_path / "s", columns=3)
     assert r.columns == 3 and not r.overflow
+
+
+@needs_chrome
+def test_long_list_name_wraps_inside_the_page(tmp_path):
+    import re
+    import subprocess
+
+    from aoscs.model import Sheet
+    from aoscs.render import render_html
+
+    name = "Lorem" + "ipsum" * 25   # one unbroken word, wider than the page
+    sheet = Sheet(header={"name": name, "faction": "Testfaction", "points": "1980/2000"}, sections=[],
+                  warscrolls=[], tactic_cards=[], notes=None, footer="f")
+    r = fit(lambda c, f: render_html(sheet, c, f), tmp_path / "long")
+    xml = subprocess.run(["pdftotext", "-bbox", "-f", "1", "-l", "1", str(r.pdf), "-"],
+                         capture_output=True, text=True).stdout
+    width = float(re.search(r'<page width="([\d.]+)"', xml).group(1))
+    words = re.findall(r'xMax="([\d.]+)"[^>]*>([^<]*)<', xml)
+    assert max(float(x) for x, _ in words) < width - 18 - 0.5     # inside the 0.25in margin
+    assert "".join(w for _, w in words).count("ipsum") == 25      # nothing cut off

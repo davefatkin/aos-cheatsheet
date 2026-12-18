@@ -46,8 +46,13 @@ def _config() -> dict:
     return tomllib.loads(p.read_text()) if p.exists() else {}
 
 
-def _slug(s: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-") or "sheet"
+def _slug(s: str, limit: int = 60) -> str:
+    """File name for the sheet; long list names are cut at a word break."""
+    slug = re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-") or "sheet"
+    if len(slug) > limit:
+        cut = slug[:limit]
+        slug = cut[:cut.rfind("-")] if "-" in cut[limit // 2:] else cut
+    return slug.strip("-")
 
 
 def _windows_path(p: Path) -> str | None:
