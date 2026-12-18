@@ -22,13 +22,20 @@ h2 {
   break-after: avoid;
 }
 h3 {
-  font-size: {{FONT_B}}pt; margin: 2pt 0 1pt; padding: 1.2pt 2pt; background: #e4e4e4;
-  text-box: trim-both cap alphabetic;
+  font-size: {{FONT_B}}pt; margin: 2pt 0 1.5pt; padding: 1.2pt 2pt 0.5pt; background: #e4e4e4;
+  text-box: trim-both cap text;  /* cap height to descender, so y and p stay inside */
   font-style: italic; break-after: avoid;
 }
 .entry { margin: 0 0 2pt; break-inside: avoid; }
 .entry .label { font-weight: 700; }
-.badge { display: inline; border: 0.4pt solid #555; border-radius: 2pt; padding: 0 1.5pt; font-size: {{FONT_S}}pt; line-height: 1; }
+/* Inline pieces in other faces (bold italic labels, badges) would otherwise stretch the line. */
+.entry span, .entry b, .entry i, .warscroll span, .warscroll b, .warscroll i { line-height: 1; }
+.badge {
+  /* Shaded and inline, so it never changes line spacing. The padding centers the capitals:
+     Nimbus Sans reserves more room below the baseline than above the caps. */
+  display: inline; font-size: {{FONT_S}}pt; line-height: 1; white-space: nowrap;
+  background: #e2e2e2; border-radius: 1.5pt; padding: 0.22em 0.27em 0.06em;
+}
 .dagger { font-weight: 700; }
 .k { font-style: italic; font-weight: 700; }
 .kw { font-weight: 700; }

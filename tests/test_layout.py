@@ -161,3 +161,9 @@ def test_header_app_version_is_tidy(army):
     assert app_label("gw", "App: 1.42.0 | Data: 514") == "GW app 1.42.0, data 514"
     assert app_label("sigdex", "App Version: 26.1.1 | Server Version: 4.2.4 | Data Version: v38") == "Sigdex 26.1.1, data v38"
     assert app_label("gw", "") == "GW app"
+
+
+def test_prayer_badge_is_just_the_value(cat):
+    from aoscs.layout import _badge
+    a = Ability(name="P", label="L", timing=parse_timing("Your Hero Phase"), chanting_value="4")
+    assert _badge(a) == "CV 4"

@@ -96,7 +96,8 @@ def test_nothing_below_six_point_floor():
 def test_badge_does_not_change_line_height_and_table_rows_have_room():
     css = render_html(sheet(), 2, 7).split("<style>", 1)[1].split("</style>", 1)[0]
     badge = css.split(".badge {", 1)[1].split("}", 1)[0]
-    assert "inline-block" not in badge  # an inline-block box with a border grows the line box
+    assert "display: inline;" in badge and "white-space: nowrap" in badge and "border:" not in badge
+    assert "background:" in badge  # shaded inline badge: never changes line spacing, never splits
     cell = css.split("table.weapons th, table.weapons td {", 1)[1].split("}", 1)[0]
     pad = cell.split("padding:", 1)[1].split(";", 1)[0].split()
     assert float(pad[0].rstrip("pt")) >= 0.5  # text clear of the rule above
@@ -118,3 +119,14 @@ def test_section_headers_trim_to_caps_with_even_padding():
     assert "text-box: trim-both cap alphabetic" in h2
     pad = h2.split("padding:", 1)[1].split(";", 1)[0].split()
     assert pad[0] == pad[2] if len(pad) == 4 else len(pad) <= 2  # same space above and below
+
+
+def test_regiment_points_labelled():
+    unit = ArmyUnit(UnitEntry("Test Slayer", 270, "Regiment of Renown: Lorem"), ws(name="Test Slayer"))
+    assert "270 pts (regiment)" in render_html(sheet(warscrolls=[unit]), 2, 7)
+
+
+def test_subheadings_keep_descenders_inside():
+    css = render_html(sheet(), 2, 7).split("<style>", 1)[1].split("</style>", 1)[0]
+    h3 = css.split("h3 {", 1)[1].split("}", 1)[0]
+    assert "text-box: trim-both cap text" in h3  # trim to the descender, not the baseline
