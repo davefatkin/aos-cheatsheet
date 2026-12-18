@@ -53,7 +53,7 @@ def _freq_badge(freq: str | None) -> str | None:
     if not freq:
         return None
     f = freq.lower()
-    unit = "round" if "battle round" in f else "battle" if "battle" in f else "turn"
+    unit = "round" if "battle round" in f else "battle" if "battle" in f else "phase" if "phase" in f else "turn"
     return f"1/{unit}" + (" (army)" if "(army)" in f else "")
 
 
