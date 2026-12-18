@@ -162,3 +162,11 @@ def test_warscroll_shows_regiment_and_general():
     assert '<div class="regiment">Regiment 1, Regiment 2</div>' in html
     assert '<div class="regiment">Regiment of Renown</div>' in html
     assert html.count('class="regiment"') == 3    # manifestations and terrain aren't in a regiment
+
+
+
+def test_pdf_and_hand_typed_overrides_have_different_marks():
+    pdf = ab(name="From Pdf", overridden=True, origin="pdf", cite="a1b2c3d4 p2")
+    hand = ab(name="By Hand", overridden=True, origin="manual")
+    html = render_html(sheet([Section("hero", "Hero Phase", [Block("Your turn", [Entry("T", pdf), Entry("T", hand)])])]), 2, 7)
+    assert html.count("†") == 1 and html.count("‡") == 1

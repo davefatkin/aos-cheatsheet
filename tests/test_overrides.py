@@ -12,19 +12,20 @@ def army(fx_data):
     return resolve(spec(units=["Test Hero"], enh={"Test Hero": ["Test Aspect"]}, cards=["Test Card"]), cat, {})
 
 
-def test_canon():
-    assert canon("Re-\nroll **^^Sylvaneth^^** ‘x’ •  y") == canon("reroll SYLVANETH 'x' y")
+def test_canon_keeps_hyphens_and_minus_signs():
+    assert canon("Re-roll **^^Sylvaneth^^** ‘x’ •  y") == canon("re-roll SYLVANETH 'x' y")
+    assert canon("Rend \u22121") == canon("Rend -1") != canon("Rend 1")     # true minus sign counts as hyphen
 
 
 def test_validator_accepts_verbatim_across_linebreak_and_hyphen():
-    src = "Effect: Lorem ipsum dolor re-\nroll sit amet for this unit."
+    src = "X Effect: Lorem ipsum dolor re-\nroll sit amet for this unit."
     ov = Override(target="unit:Test Hero", ability="X", action="replace",
                   effect="Lorem ipsum dolor re-roll sit amet for this unit.", source="s1")
     assert validate([ov], lambda s: src) == []
 
 
 def test_validator_rejects_single_word_change():
-    src = "Effect: Lorem ipsum dolor sit amet for this unit."
+    src = "X Effect: Lorem ipsum dolor sit amet for this unit."
     ov = Override(target="unit:Test Hero", ability="X", action="replace",
                   effect="Lorem ipsum dolor sat amet for this unit.", source="s1")
     errs = validate([ov], lambda s: src)
@@ -44,7 +45,7 @@ def test_manual_skips_validation_and_apply_marks(army):
     a2, warns = apply(army, [ov])
     ab = next(a for a in a2.units[0].warscroll.abilities if a.name == "Test Passive")
     assert ab.effect == "New text." and ab.overridden and ab.origin == "manual"
-    assert warns == []
+    assert all("hand-typed" in w for w in warns)
 
 
 def test_redundant_and_unknown_target_warn(army):
@@ -91,4 +92,39 @@ def test_override_targets_data_name_or_export_name(fx_data):
     army = resolve(spec(units=["Hunters Alias"]), cat, {"hunters alias": "Test Hunters with Test Scythes"})
     for target in ("unit:Hunters Alias", "unit:Test Hunters with Test Scythes"):
         a2, warns = apply(army, [Override(target=target, action="stats", stats={"health": "9"}, source="manual")])
-        assert a2.units[0].warscroll.health == "9" and warns == []
+        assert a2.units[0].warscroll.health == "9" and all("hand-typed" in w for w in warns)
+
+
+
+def test_validator_tells_minus_one_from_one():
+    ov = Override(target="unit:Test Hero", ability="X", action="replace", effect="Lorem rend 1 ipsum.", source="s1")
+    assert validate([ov], lambda s: "X Effect: Lorem rend -1 ipsum.") != []
+
+
+def test_validator_joins_words_split_across_lines():
+    ov = Override(target="unit:Test Hero", ability="X", action="replace", effect="Lorem lamentiri ipsum.", source="s1")
+    assert validate([ov], lambda s: "X Effect: Lorem lamen-\ntiri ipsum.") == []
+
+
+def test_validator_checks_ability_name_and_keywords():
+    ov = Override(target="unit:Test Hero", ability="Lorem Strike", action="add", effect="Lorem effect.",
+                  keywords="**^^Spell^^**, **^^Unlimited^^**", source="s1")
+    assert validate([ov], lambda s: "LOREM STRIKE Effect: Lorem effect. Keywords: Spell, Unlimited") == []
+    errs = validate([ov], lambda s: "LOREM SMITE Effect: Lorem effect. Keywords: Spell")
+    assert any("ability name" in e for e in errs) and any("keyword" in e and "Unlimited" in e for e in errs)
+
+
+def test_used_by_is_applied_and_counts_for_redundancy(army):
+    ov = Override(target="unit:Test Hero", ability="Test Command", action="replace", used_by="Lorem user.", source="manual")
+    a2, _ = apply(army, [ov])
+    assert next(a for a in a2.units[0].warscroll.abilities if a.name == "Test Command").used_by == "Lorem user."
+    same = next(a for a in a2.units[0].warscroll.abilities if a.name == "Test Command")
+    _, warns = apply(a2, [Override(target="unit:Test Hero", ability="Test Command", action="replace",
+                                   used_by=same.used_by, source="manual")])
+    assert any("matches data" in w for w in warns)
+
+
+def test_hand_typed_overrides_are_flagged(army):
+    ov = Override(target="unit:Test Hero", ability="Test Passive", action="replace", effect="New text.", source="manual")
+    _, warns = apply(army, [ov])
+    assert any("hand-typed" in w for w in warns)
