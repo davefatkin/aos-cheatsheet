@@ -195,3 +195,12 @@ def test_long_list_names_make_short_file_names():
     assert len(slug) <= 60 and slug.startswith("the-everqueen-s-wrath") and not slug.endswith("-")
     assert len(cli._slug("Lorem" + "ipsum" * 25)) <= 60
     assert cli._slug("Swordfish II") == "swordfish-ii"
+
+
+def test_footer_is_short():
+    from types import SimpleNamespace
+    cat = SimpleNamespace(ref="main", sha="abcdef1234", date="2026-12-14")
+    src = [SimpleNamespace(title="a-very-long-gw-file-name-" * 3, fetched="2026-12-18")] * 6
+    f = cli._footer(cat, src)
+    assert f.startswith("aos-data main @abcdef1 (2026-12-14) · 6 GW PDFs") and "a-very-long" not in f
+    assert len(f) < 90

@@ -28,7 +28,15 @@ h3 {
 }
 .entry { margin: 0 0 2pt; break-inside: avoid; }
 .entry .label { font-weight: 700; }
-.badge { display: inline; border: 0.4pt solid #555; border-radius: 2pt; padding: 0 1.5pt; font-size: {{FONT_S}}pt; line-height: 1; }
+/* Inline pieces in other faces (bold italic labels, badges) would otherwise stretch the line. */
+.entry span, .entry b, .entry i, .warscroll span, .warscroll b, .warscroll i { line-height: 1; }
+.badge {
+  /* Trimmed to the capitals with equal padding so the text is centered; middle-aligned so the
+     box stays inside the line instead of pushing it apart. */
+  display: inline-block; vertical-align: middle; font-size: {{FONT_S}}pt; line-height: 1;
+  border: 0.4pt solid #555; border-radius: 1.5pt; padding: 0.7pt 1.4pt;
+  text-box: trim-both cap alphabetic;
+}
 .dagger { font-weight: 700; }
 .k { font-style: italic; font-weight: 700; }
 .kw { font-weight: 700; }

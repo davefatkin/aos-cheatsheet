@@ -75,7 +75,7 @@ def _validate() -> list[str]:
 def _footer(cat, sources) -> str:
     parts = [f"aos-data {cat.ref} @{(cat.sha or '?')[:7]} ({cat.date or '?'})"]
     if sources:
-        parts.append("GW PDFs: " + ", ".join(f"{s.title} ({s.fetched})" for s in sources))
+        parts.append(f"{len(sources)} GW PDF{'s' if len(sources) != 1 else ''}")
     parts.append(f"generated {date.today().isoformat()}")
     return " · ".join(parts)
 

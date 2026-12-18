@@ -27,8 +27,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install poppler and fonts
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils fonts-urw-base35
+      - name: Install poppler, mupdf, and fonts
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils mupdf-tools fonts-urw-base35
 
       - run: python -m pip install pytest==9.2.0
 

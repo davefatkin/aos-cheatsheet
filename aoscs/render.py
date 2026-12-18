@@ -50,7 +50,8 @@ def _warscroll(item) -> str:
         n = w.models_min * (2 if entry and entry.reinforced else 1)
         size.append(f"{n} model{'s' if n != 1 else ''}")
     if entry and entry.points is not None:
-        size.append(f"{entry.points} pts")
+        regiment = entry.regiment.startswith("Regiment of Renown")
+        size.append(f"{entry.points} pts" + (" (regiment)" if regiment else ""))
     if count > 1:
         size.append(f"×{count}")
     stats = [("M", w.move), ("H", w.health), ("Sv", w.save)]

@@ -62,7 +62,7 @@ def _badge(a: Ability) -> str | None:
     if a.casting_value:
         parts.append(f"CV {a.casting_value}")
     if a.chanting_value:
-        parts.append(f"CV {a.chanting_value} (prayer)")
+        parts.append(f"CV {a.chanting_value}")
     if a.command_cost and a.origin != "core":  # core labels already carry the CP cost
         parts.append(f"{a.command_cost} CP")
     if fb := _freq_badge(a.timing.frequency):

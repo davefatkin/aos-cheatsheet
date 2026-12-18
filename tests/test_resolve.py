@@ -112,3 +112,10 @@ def test_units_shown_by_export_name(cat):
     assert {a.label for a in ws.abilities} == {"Hunters Alias"}
     assert army.enhancements[0][0] == "Hunters Alias"
     assert cat.units["Test Hunters with Test Scythes"].name == "Test Hunters with Test Scythes"
+
+
+def test_regiment_of_renown_points_on_its_first_member(cat):
+    s = spec(units=["Test Hero"], ror=[("Test Slayer RoR", ["Test Slayer"])])
+    s.ror[0].points = 270
+    slayer = next(u for u in resolve(s, cat, {}).units if u.warscroll.name == "Test Slayer")
+    assert slayer.entry.points == 270 and slayer.entry.regiment == "Regiment of Renown: Test Slayer RoR"

@@ -82,3 +82,43 @@ def test_long_list_name_wraps_inside_the_page(tmp_path):
     words = re.findall(r'xMax="([\d.]+)"[^>]*>([^<]*)<', xml)
     assert max(float(x) for x, _ in words) < width - 18 - 0.5     # inside the 0.25in margin
     assert "".join(w for _, w in words).count("ipsum") == 25      # nothing cut off
+
+
+@pytest.mark.skipif(shutil.which("mutool") is None, reason="mutool (mupdf-tools) not installed")
+def test_inline_labels_and_badges_keep_an_even_line_pitch(tmp_path):
+    """Bold-italic labels, keywords and badges must not push lines apart."""
+    import re
+    import subprocess
+    from collections import Counter
+
+    from aoscs.model import Ability, Block, Entry, Section, Sheet
+    from aoscs.render import render_html
+    from aoscs.timing import parse_timing
+
+    text = ("Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut "
+            "labore et dolore **^^lorem^^** magna aliqua ut enim ad minim veniam quis nostrud ") * 3
+    # a long label wraps, so the badge sits mid-paragraph where any extra height would show
+    label = "LOREM IPSUM DOLOR SIT AMET CONSECTETUR ADIPISCING ELIT SED DO EIUSMOD TEMPOR INCIDIDUNT"
+    entries = [Entry(label, Ability(name=f"Lorem {i}", label="Test Unit", timing=parse_timing("Any Hero Phase"),
+                                    declare=text, effect="*Lorem note*: " + text), badge)
+               for i, badge in enumerate(["1/turn (army)", "1 CP", None])]
+    sheet = Sheet(header={"name": "Pitch"}, sections=[Section("hero", "Hero Phase", [Block("Any turn", entries)])],
+                  warscrolls=[], tactic_cards=[], notes=None, footer="")
+    # 7pt: at sizes like 7.5pt Chromium snaps baselines to whole pixels, which alternates the pitch
+    r = fit(lambda c, f: render_html(sheet, 2, 7.0), tmp_path / "pitch", columns=2)
+    xml = subprocess.run(["mutool", "draw", "-q", "-F", "stext", "-o", "-", str(r.pdf), "1"],
+                         capture_output=True, text=True).stdout
+    sizes = Counter()
+    rows = set()
+    for size, body in re.findall(r'<font name="[^"]*" size="([\d.]+)">(.*?)</font>', xml, re.S):
+        for x, y in re.findall(r'<char quad="[^"]*" x="([\d.]+)" y="([\d.]+)"', body):
+            if float(x) < 290:
+                sizes[round(float(size), 1)] += 1
+                rows.add((round(float(y), 2), round(float(size), 1)))
+    body_size = sizes.most_common(1)[0][0]
+    baselines = []
+    for y in sorted({y for y, size in rows if size == body_size}):
+        if not baselines or y - baselines[-1] > 0.2:   # within 0.2pt is the same line
+            baselines.append(y)
+    steps = [b - a for a, b in zip(baselines, baselines[1:]) if b - a < 9.5]   # lines within paragraphs
+    assert steps and max(steps) - min(steps) < 0.2, [round(x, 2) for x in steps]

@@ -122,14 +122,15 @@ def resolve(spec: ListSpec, cat: Catalog, aliases: dict[str, str]) -> Army:
     for r in spec.ror:
         if found := ror_m.find(r.name):
             ror_abilities.extend(replace(a) for a in cat.ror_abilities[found])
-        for member in r.members:
+        for i, member in enumerate(r.members):
             found = any_unit_m.find(member)
             if found is None:
                 unresolved.append(Unresolved("unit", member, any_unit_m.candidates(member)))
                 continue
             wss = cat.all_units[found]
             ws = next((w for w in wss if w.health), wss[0])
-            add_unit(UnitEntry(member, None, f"Regiment of Renown: {r.name}"), ws)
+            # the regiment's points go on its first member's warscroll
+            add_unit(UnitEntry(member, r.points if i == 0 else None, f"Regiment of Renown: {r.name}"), ws)
 
     formation: list[Ability] = []
     if spec.formation:
