@@ -156,3 +156,68 @@ def test_badges_on_a_first_line_clear_the_heading_above(tmp_path):
     gaps = json.loads(re.search(r'data-gaps="([^"]*)"', dom).group(1).replace("&quot;", '"'))
     assert len(gaps) == 2 and min(gaps) >= 0.9, gaps
     assert max(gaps) - min(gaps) < 0.05, gaps   # the same under black and gray headings
+
+
+@needs_chrome
+def test_stat_lines_fit_one_line_at_full_width_in_three_columns(tmp_path):
+    """Every stat line gets the whole block width and fits on one line, even in the narrow layout."""
+    import json
+    import re
+    import subprocess
+
+    from aoscs.model import ArmyUnit, Sheet, UnitEntry, Warscroll
+
+    from aoscs.render import render_html
+
+    def unit(name, kind="unit", **kw):
+        base = dict(id=name, name=name, kind=kind, move='12"', health="14", save="3+", control="5", ward=None,
+                    banishment=None, keywords=[], weapons=[], abilities=[], models_min=3, cost=None)
+        base.update(kw)
+        return ArmyUnit(UnitEntry(name, 400, "R", reinforced=True), Warscroll(**base))
+
+    scrolls = [unit(n) for n in ("Lorem Hunters with Ipsumscythes", "Lorem, First Thorn of Ipsum",
+                                 "Lorem Hunters with Ipsumswords", "Dolor Sit Amet Consectetur Adipiscing")]
+    scrolls.append(unit("Lorem Hive", kind="manifestation", move='8"', health="8", save="4+", control=None,
+                        banishment="7+", ward="6+"))   # the widest stat line
+    sheet = Sheet(header={"name": "Stats"}, sections=[], warscrolls=scrolls, tactic_cards=[], notes=None, footer="")
+    probe = """<script>
+    const out = [...document.querySelectorAll('.warscroll')].map(w => {
+      const s = w.querySelector('.stats');
+      return [new Set([...s.children].map(c => Math.round(c.getBoundingClientRect().top))).size,
+              Math.round(s.getBoundingClientRect().width)];
+    });
+    document.body.setAttribute('data-s', JSON.stringify(out));
+    </script>"""
+    page = tmp_path / "stats.html"
+    page.write_text(render_html(sheet, 3, 7.0).replace("</body>", probe + "</body>"))   # 7pt: largest 3-column size
+    dom = subprocess.run([str(CHROME), "--headless", "--no-sandbox", "--disable-gpu", "--window-size=816,1056",
+                          "--dump-dom", page.as_uri()], capture_output=True, text=True).stdout
+    rows = json.loads(re.search(r'data-s="([^"]*)"', dom).group(1).replace("&quot;", '"'))
+    assert all(n == 1 for n, _ in rows), rows                      # one line each
+    assert len({w for _, w in rows}) == 1, rows                    # nothing squeezes a stat line
+
+
+@needs_chrome
+def test_weapon_table_headers_share_one_size(tmp_path):
+    import json
+    import re
+    import subprocess
+
+    from aoscs.model import ArmyUnit, Sheet, UnitEntry, Warscroll, Weapon
+    from aoscs.render import render_html
+
+    w = Weapon("Lorem Blade", "melee", "", "3", "3+", "3+", "1", "2", "Crit (Mortal)")
+    ws = Warscroll(id="x", name="Lorem", kind="unit", move='5"', health="5", save="4+", control="2", ward=None,
+                   banishment=None, keywords=[], weapons=[w], abilities=[], models_min=1, cost=None)
+    sheet = Sheet(header={"name": "T"}, sections=[], warscrolls=[ArmyUnit(UnitEntry("Lorem", 100, "R"), ws)],
+                  tactic_cards=[], notes=None, footer="")
+    probe = """<script>
+    document.body.setAttribute('data-f', JSON.stringify([...document.querySelectorAll('table.weapons th')]
+      .map(t => getComputedStyle(t).fontSize)));
+    </script>"""
+    page = tmp_path / "th.html"
+    page.write_text(render_html(sheet, 2, 7).replace("</body>", probe + "</body>"))
+    dom = subprocess.run([str(CHROME), "--headless", "--no-sandbox", "--disable-gpu", "--dump-dom", page.as_uri()],
+                         capture_output=True, text=True).stdout
+    sizes = json.loads(re.search(r'data-f="([^"]*)"', dom).group(1).replace("&quot;", '"'))
+    assert len(sizes) == 8 and len(set(sizes)) == 1, sizes

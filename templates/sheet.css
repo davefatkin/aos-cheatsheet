@@ -41,13 +41,17 @@ h3 {
 .kw { font-weight: 700; }
 .warscroll { border: 0.5pt solid #000; margin: 0 0 3pt; padding: 1.5pt 2pt; break-inside: avoid; }
 .warscroll .wname { font-weight: 700; text-transform: uppercase; }
-.warscroll .size { float: right; }
-.stats { display: flex; gap: 0.9em; margin: 1pt 0; }
+/* a row, not a float: a float that drops below a long name would squeeze the stat line */
+.warscroll .whead { display: flex; justify-content: space-between; align-items: baseline; gap: 0 0.6em; }
+.warscroll .size { white-space: nowrap; }
+.warscroll .regiment { font-size: {{FONT_S}}pt; font-style: italic; color: #222; }
+.stats { display: flex; flex-wrap: wrap; gap: 0 0.75em; margin: 1pt 0; }
 .stats b { margin-right: 0.25em; }
 table.weapons { width: 100%; border-collapse: collapse; margin: 1pt 0; }
 table.weapons th, table.weapons td { padding: 0.8pt 1.5pt 0.4pt; text-align: center; border-bottom: 0.3pt solid #aaa; }
 table.weapons th:first-child, table.weapons td:first-child { text-align: left; }
-table.weapons .wab { text-align: left; font-size: {{FONT_S}}pt; }
+table.weapons .wab { text-align: left; }
+table.weapons td.wab { font-size: {{FONT_S}}pt; }
 .keywords { font-size: {{FONT_S}}pt; font-style: italic; color: #222; }
 .card { margin: 0 0 3pt; break-inside: avoid; }
 .card .cname { font-weight: 700; text-transform: uppercase; }
