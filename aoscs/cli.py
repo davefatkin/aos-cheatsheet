@@ -72,6 +72,19 @@ def _validate() -> list[str]:
     return validate(_all_overrides(), lambda sid: source_text(sid, _cache()))
 
 
+def known_factions(data_dir: Path) -> dict[str, set[str]]:
+    """Faction names and their Army of Renown names, from the data's catalog file names."""
+    known: dict[str, set[str]] = {}
+    for cat_file in Path(data_dir).glob("*.cat"):
+        faction, _, rest = cat_file.stem.partition(" - ")
+        if faction in ("Lores", "Regiments of Renown"):
+            continue
+        known.setdefault(faction, set())
+        if rest and rest != "Library" and "[LEGENDS" not in rest:
+            known[faction].add(rest)
+    return known
+
+
 def _footer(cat, sources) -> str:
     parts = [f"aos-data {cat.ref} @{(cat.sha or '?')[:7]} ({cat.date or '?'})"]
     if sources:
@@ -94,13 +107,13 @@ def _section_sizes(sheet) -> list[tuple[str, int]]:
 
 def cmd_build(a) -> int:
     cfg = _config()
-    spec = parse_export(Path(a.list).read_text())
     ref = a.ref or cfg.get("ref", "main")
     try:
         data = fetch(ref, _cache(), refresh=a.refresh)
     except DataUnavailable as e:
         print(f"error: {e}")
         return EXIT_DOWNLOAD
+    spec = parse_export(Path(a.list).read_text(), known_factions(data))
     for line in spec.unparsed:  # shown on every exit path: it often explains a resolve failure
         print(f"warning: unrecognized export line: {line}")
     try:

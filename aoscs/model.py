@@ -14,6 +14,7 @@ class UnitEntry:
     general: bool = False
     reinforced: bool = False
     enhancements: list[tuple[str, int | None]] = field(default_factory=list)
+    wargear: list[str] = field(default_factory=list)   # "1x Weapon" option lines; not shown
 
 
 @dataclass
@@ -98,6 +99,7 @@ class Warscroll:
     models_min: int | None
     cost: int | None
     data_name: str | None = None  # the aos-data name when the sheet shows the export's name
+    options: list[str] = field(default_factory=list)  # wargear/champion choices, not enhancements
 
 
 @dataclass

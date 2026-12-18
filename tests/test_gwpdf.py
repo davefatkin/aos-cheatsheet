@@ -95,3 +95,10 @@ def test_ingest_idempotent(tmp_path, tiny_pdf_bytes):
     assert data["source"][0]["type"] == "tactic" and data["source"][0]["url"] == "https://x/a.pdf"
     assert s1.title == "a"  # no PDF title -> URL file name
     assert "hello" in source_text(s1.id, tmp_path)
+
+
+def test_points_warnings_know_which_apps_fold_enhancement_costs():
+    prof = {"Test Hunters with Test Scythes": 200}
+    for app, pts in (("gw", 410), ("newrecruit", 410), ("sigdex", 400), ("warnexus", 400)):
+        assert points_warnings(_spec(app, [_unit("Test Hunters with Test Scythes", pts, True, [("Test Aspect", 10)])]),
+                               prof, {}) == [], app

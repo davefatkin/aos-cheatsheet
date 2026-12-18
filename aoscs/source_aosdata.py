@@ -188,6 +188,8 @@ def _warscroll(entry: ET.Element, index: dict[str, ET.Element] | None = None) ->
         move=stats.get("Move", ""), health=stats.get("Health", ""), save=stats.get("Save", ""),
         control=stats.get("Control"), ward=ward, banishment=stats.get("Banishment"),
         keywords=cats, weapons=weapons, abilities=_abilities(entry, name, index),
+        options=sorted({e.get("name", "").strip() for e in entry.iter()
+                        if _ns(e.tag) == "selectionEntry" and e.get("type") == "upgrade"}),
         models_min=models_min, cost=None)
 
 
