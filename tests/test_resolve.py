@@ -119,3 +119,11 @@ def test_regiment_of_renown_points_on_its_first_member(cat):
     s.ror[0].points = 270
     slayer = next(u for u in resolve(s, cat, {}).units if u.warscroll.name == "Test Slayer")
     assert slayer.entry.points == 270 and slayer.entry.regiment == "Regiment of Renown: Test Slayer RoR"
+
+
+def test_regiments_recorded_per_unit_including_duplicates(cat):
+    s = spec(units=["Test Hero", "Test Hero"])
+    s.units[0].regiment, s.units[0].general = "General's Regiment", True
+    s.units[1].regiment = "Regiment 2"
+    au = resolve(s, cat, {}).units[0]
+    assert au.count == 2 and au.regiments == ["General's Regiment", "Regiment 2"] and au.entry.general

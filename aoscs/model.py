@@ -131,6 +131,7 @@ class ArmyUnit:
     entry: UnitEntry
     warscroll: Warscroll
     count: int = 1
+    regiments: list[str] = field(default_factory=list)  # one per copy in the list
 
 
 @dataclass

@@ -44,6 +44,7 @@ h3 {
 /* a row, not a float: a float that drops below a long name would squeeze the stat line */
 .warscroll .whead { display: flex; justify-content: space-between; align-items: baseline; gap: 0 0.6em; }
 .warscroll .size { white-space: nowrap; }
+.warscroll .regiment { font-size: {{FONT_S}}pt; font-style: italic; color: #222; }
 .stats { display: flex; flex-wrap: wrap; gap: 0 0.75em; margin: 1pt 0; }
 .stats b { margin-right: 0.25em; }
 table.weapons { width: 100%; border-collapse: collapse; margin: 1pt 0; }

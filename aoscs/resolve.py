@@ -94,13 +94,14 @@ def resolve(spec: ListSpec, cat: Catalog, aliases: dict[str, str]) -> Army:
     def add_unit(entry: UnitEntry, ws: Warscroll):
         if ws.id in by_ws:
             by_ws[ws.id].count += 1
+            by_ws[ws.id].regiments.append(entry.regiment)
             return
         shown = copy.deepcopy(ws)
         if entry.name and entry.name != ws.name:  # show the name the player's app uses
             shown.data_name, shown.name = ws.name, entry.name
             for a in shown.abilities:
                 a.label = entry.name
-        au = ArmyUnit(entry, shown)
+        au = ArmyUnit(entry, shown, regiments=[entry.regiment])
         by_ws[ws.id] = au
         units.append(au)
 

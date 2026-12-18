@@ -149,3 +149,16 @@ def test_warscroll_uses_gw_labels():
 def test_stat_line_wraps_instead_of_overflowing():
     css = render_html(sheet(), 3, 6).split("<style>", 1)[1].split("</style>", 1)[0]
     assert "flex-wrap: wrap" in css.split(".stats {", 1)[1].split("}", 1)[0]
+
+
+def test_warscroll_shows_regiment_and_general():
+    gen = ArmyUnit(UnitEntry("Test Unit", 210, "General's Regiment", general=True), ws(), regiments=["General's Regiment"])
+    two = ArmyUnit(UnitEntry("Other Unit", 100, "Regiment 1"), ws(name="Other Unit"), count=2,
+                   regiments=["Regiment 1", "Regiment 2"])
+    ror = ArmyUnit(UnitEntry("Slayer", 270, "Regiment of Renown: Lorem"), ws(name="Slayer"),
+                   regiments=["Regiment of Renown: Lorem"])
+    html = render_html(sheet(warscrolls=[gen, two, ror, ws(name="Test Hive", kind="manifestation")]), 2, 7)
+    assert '<div class="regiment">General\'s Regiment · General</div>' in html
+    assert '<div class="regiment">Regiment 1, Regiment 2</div>' in html
+    assert '<div class="regiment">Regiment of Renown</div>' in html
+    assert html.count('class="regiment"') == 3    # manifestations and terrain aren't in a regiment

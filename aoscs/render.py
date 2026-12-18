@@ -41,6 +41,16 @@ def _entry(label: str, a: Ability, badge: str | None) -> str:
     return '<div class="entry">' + " ".join(parts) + "</div>"
 
 
+def _regiment_line(item) -> str:
+    """Which regiment(s) the unit is in, and whether it's the General."""
+    if not isinstance(item, ArmyUnit) or not item.regiments:
+        return ""
+    names = list(dict.fromkeys("Regiment of Renown" if r.startswith("Regiment of Renown") else r
+                               for r in item.regiments))
+    text = ", ".join(names) + (" · General" if item.entry.general else "")
+    return f'<div class="regiment">{fmt(text)}</div>'
+
+
 def _warscroll(item) -> str:
     entry = item.entry if isinstance(item, ArmyUnit) else None
     w: Warscroll = item.warscroll if isinstance(item, ArmyUnit) else item
@@ -60,6 +70,7 @@ def _warscroll(item) -> str:
         stats.append(("Ward", w.ward))
     out = [f'<div class="warscroll"><div class="whead"><span class="wname">{fmt(w.name)}</span>'
            f'<span class="size">{fmt(" · ".join(size))}</span></div>',
+           _regiment_line(item),
            '<div class="stats">' + "".join(f"<span><b>{k}</b>{fmt(v)}</span>" for k, v in stats if v) + "</div>"]
     if w.weapons:
         rows = "".join(
