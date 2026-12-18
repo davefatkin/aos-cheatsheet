@@ -14,7 +14,12 @@ def fmt(text: str) -> str:
     """Escape, then turn the data's light markup into HTML."""
     out = html.escape(text or "", quote=False)
     out = re.sub(r"\^\^(.+?)\^\^", lambda m: f'<span class="kw">{m.group(1).upper()}</span>', out)
-    out = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out)
+    # "***x**: y*" is bold inside italics; treat each "**" as one token so the tags nest
+    out = re.sub(r"\*\*\*(?=\S)", "*\x00", out)
+    out = re.sub(r"(?<=\S)\*\*\*", "\x00*", out)
+    out = out.replace("**", "\x00")
+    out = re.sub(r"\*(?=\S)([^*]+?)(?<=\S)\*", r"<i>\1</i>", out)
+    out = re.sub("\x00(.+?)\x00", r"<b>\1</b>", out).replace("\x00", "**")
     return re.sub(r"\n\s*\n+", "\n", out.strip()).replace("\n", "<br>")
 
 
@@ -62,7 +67,7 @@ def _warscroll(item) -> str:
             f"<td class=\"wab\">{fmt('' if x.abilities in ('-', '') else x.abilities)}</td></tr>"
             for x in w.weapons)
         out.append('<table class="weapons"><tr><th>Weapon</th><th>Rng</th><th>A</th><th>Hit</th><th>Wnd</th>'
-                   f"<th>Rnd</th><th>Dmg</th><th>Ability</th></tr>{rows}</table>")
+                   f"<th>Rnd</th><th>Dmg</th><th class=\"wab\">Ability</th></tr>{rows}</table>")
     for a in w.abilities:
         if a.timing.passive:
             out.append(_entry("", a, None))

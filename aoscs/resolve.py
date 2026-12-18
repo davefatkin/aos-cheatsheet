@@ -95,7 +95,12 @@ def resolve(spec: ListSpec, cat: Catalog, aliases: dict[str, str]) -> Army:
         if ws.id in by_ws:
             by_ws[ws.id].count += 1
             return
-        au = ArmyUnit(entry, copy.deepcopy(ws))
+        shown = copy.deepcopy(ws)
+        if entry.name and entry.name != ws.name:  # show the name the player's app uses
+            shown.data_name, shown.name = ws.name, entry.name
+            for a in shown.abilities:
+                a.label = entry.name
+        au = ArmyUnit(entry, shown)
         by_ws[ws.id] = au
         units.append(au)
 
@@ -109,7 +114,7 @@ def resolve(spec: ListSpec, cat: Catalog, aliases: dict[str, str]) -> Army:
                 unresolved.append(Unresolved("enhancement", enh, [
                     f"ambiguous: '{e}' has two different texts in the data; add a manual override"]))
             elif e:
-                label = found or entry.name
+                label = entry.name or found
                 enhancements.append((label, e, _relabel(cat.enhancements[e][1], label)))
 
     ror_abilities: list[Ability] = []

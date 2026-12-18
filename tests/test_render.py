@@ -91,3 +91,30 @@ def test_nothing_below_six_point_floor():
     assert not re.search(r"font-size:\s*[\d.]+em", css), "em-relative sizes can drop below 6pt"
     sizes = [float(x) for x in re.findall(r"font(?:-size)?:\s*([\d.]+)pt", css)]
     assert sizes and min(sizes) >= 6
+
+
+def test_badge_does_not_change_line_height_and_table_rows_have_room():
+    css = render_html(sheet(), 2, 7).split("<style>", 1)[1].split("</style>", 1)[0]
+    badge = css.split(".badge {", 1)[1].split("}", 1)[0]
+    assert "inline-block" not in badge  # an inline-block box with a border grows the line box
+    cell = css.split("table.weapons th, table.weapons td {", 1)[1].split("}", 1)[0]
+    pad = cell.split("padding:", 1)[1].split(";", 1)[0].split()
+    assert float(pad[0].rstrip("pt")) >= 0.5  # text clear of the rule above
+
+
+def test_single_asterisks_are_italics_not_literal():
+    html = render_html(sheet_with_effect("*Lorem note*: ipsum. **Bold** stays, 2 * 3 stays."), 2, 7)
+    assert "<i>Lorem note</i>: ipsum. <b>Bold</b> stays, 2 * 3 stays." in html
+
+
+def test_bold_italic_opener_nests_correctly():
+    html = render_html(sheet_with_effect("***Lorem Note**: ipsum dolor.*"), 2, 7)
+    assert "<i><b>Lorem Note</b>: ipsum dolor.</i>" in html
+
+
+def test_section_headers_trim_to_caps_with_even_padding():
+    css = render_html(sheet(), 2, 7).split("<style>", 1)[1].split("</style>", 1)[0]
+    h2 = css.split("h2 {", 1)[1].split("}", 1)[0]
+    assert "text-box: trim-both cap alphabetic" in h2
+    pad = h2.split("padding:", 1)[1].split(";", 1)[0].split()
+    assert pad[0] == pad[2] if len(pad) == 4 else len(pad) <= 2  # same space above and below

@@ -114,11 +114,11 @@ def _ability_lists(army: Army, target: str) -> tuple[list[list[Ability]], object
     kind, _, name = target.partition(":")
     name = name.strip()
     if kind == "unit":
-        hits = [u.warscroll for u in army.units if u.warscroll.name == name]
+        hits = [u.warscroll for u in army.units if name in (u.warscroll.name, u.warscroll.data_name)]
         return [w.abilities for w in hits], (hits[0] if hits else None)
     if kind in ("manifestation", "terrain"):
         pool = army.manifestations if kind == "manifestation" else army.terrain
-        hits = [w for w in pool if w.name == name]
+        hits = [w for w in pool if name in (w.name, w.data_name)]
         return [w.abilities for w in hits], (hits[0] if hits else None)
     if kind == "enhancement":
         hits = [e[2] for e in army.enhancements if e[1] == name]

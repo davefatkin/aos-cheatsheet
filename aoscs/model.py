@@ -97,6 +97,7 @@ class Warscroll:
     abilities: list[Ability]
     models_min: int | None
     cost: int | None
+    data_name: str | None = None  # the aos-data name when the sheet shows the export's name
 
 
 @dataclass

@@ -84,3 +84,11 @@ def test_load_overrides(tmp_path):
     ovs = load_overrides(p)
     assert [o.action for o in ovs] == ["replace", "stats"] and ovs[1].stats == {"move": '6"'}
     assert load_overrides(tmp_path / "missing.toml") == []
+
+
+def test_override_targets_data_name_or_export_name(fx_data):
+    cat = load_catalog(fx_data, "Testfaction")
+    army = resolve(spec(units=["Hunters Alias"]), cat, {"hunters alias": "Test Hunters with Test Scythes"})
+    for target in ("unit:Hunters Alias", "unit:Test Hunters with Test Scythes"):
+        a2, warns = apply(army, [Override(target=target, action="stats", stats={"health": "9"}, source="manual")])
+        assert a2.units[0].warscroll.health == "9" and warns == []

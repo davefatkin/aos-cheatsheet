@@ -27,12 +27,12 @@ def test_normalize():
 
 def test_exact_alias_and_variant_exclusion(cat):
     army = resolve(spec(units=["Test Hero", "Hunters Alias"]), cat, {"hunters alias": "Test Hunters with Test Scythes"})
-    assert army.units[1].warscroll.name == "Test Hunters with Test Scythes"  # not the Scourge variant
+    assert army.units[1].warscroll.data_name == "Test Hunters with Test Scythes"  # not the Scourge variant
 
 
 def test_scourge_prefix_finds_variant(cat):
     army = resolve(spec(units=["Scourge of Testing Test Hunters with Test Scythes"]), cat, {})
-    assert army.units[0].warscroll.name == "Test Hunters with Test Scythes (Scourge of Testing)"
+    assert army.units[0].warscroll.data_name == "Test Hunters with Test Scythes (Scourge of Testing)"
 
 
 def test_unresolved_collects_all_with_candidates(cat):
@@ -102,3 +102,13 @@ def test_ambiguous_enhancement_fails_only_when_used(fx_data):
         resolve(spec(units=["Test Hero"], enh={"Test Hero": ["Twin Trait"]}, formation=None, spell_lore=None,
                      manifestation_lore=None, terrain=()), amb, {})
     assert e.value.unresolved[0].kind == "enhancement" and "ambiguous" in e.value.unresolved[0].candidates[0]
+
+
+def test_units_shown_by_export_name(cat):
+    army = resolve(spec(units=["Hunters Alias"], enh={"Hunters Alias": ["Test Aspect"]}), cat,
+                   {"hunters alias": "Test Hunters with Test Scythes"})
+    ws = army.units[0].warscroll
+    assert ws.name == "Hunters Alias" and ws.data_name == "Test Hunters with Test Scythes"
+    assert {a.label for a in ws.abilities} == {"Hunters Alias"}
+    assert army.enhancements[0][0] == "Hunters Alias"
+    assert cat.units["Test Hunters with Test Scythes"].name == "Test Hunters with Test Scythes"

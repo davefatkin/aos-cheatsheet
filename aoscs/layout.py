@@ -15,7 +15,7 @@ PHASE_TITLES = {
 }
 SETUP_TITLES = {"deployment": "Deployment", "start_round": "Start of Battle Round"}
 SPELLS = "Spells & Prayers"
-YOUR, ENEMY = "Your turn", "Enemy turn"
+EITHER, YOUR, ENEMY = "Either turn", "Your turn", "Enemy turn"
 
 
 @dataclass
@@ -70,7 +70,7 @@ def _badge(a: Ability) -> str | None:
 
 
 def _sides(side: str | None) -> list[str]:
-    return [YOUR, ENEMY] if side in (None, "any") else [YOUR] if side == "your" else [ENEMY]
+    return [EITHER] if side in (None, "any") else [YOUR] if side == "your" else [ENEMY]
 
 
 def build_sheet(army: Army, core: list[Ability], opts: Options, footer: str) -> Sheet:
@@ -139,7 +139,7 @@ def build_sheet(army: Army, core: list[Ability], opts: Options, footer: str) -> 
         for ph, side in dict.fromkeys(spots):
             if ph in SETUP_TITLES:
                 put(("setup", SETUP_TITLES[ph]), a, label)
-            elif (a.casting_value or a.chanting_value) and ph == "hero" and side == YOUR:
+            elif (a.casting_value or a.chanting_value) and ph == "hero" and side in (YOUR, EITHER):
                 put(("hero", SPELLS), a, label)
             else:
                 put((ph, side), a, label)
@@ -164,7 +164,7 @@ def build_sheet(army: Army, core: list[Ability], opts: Options, footer: str) -> 
         sections.append(Section("always", "Always On",
                                 [Block("Always on", merged([Entry(l, a, _badge(a)) for a, l in always]))]))
     for ph, title in PHASE_TITLES.items():
-        blocks = [Block(b, merged(grid[(ph, b)])) for b in (SPELLS, YOUR, ENEMY) if grid.get((ph, b))]
+        blocks = [Block(b, merged(grid[(ph, b)])) for b in (SPELLS, EITHER, YOUR, ENEMY) if grid.get((ph, b))]
         if blocks:
             sections.append(Section(ph, title, blocks))
     for key, title in (("reactions", "Reactions"), ("other", "Other")):
