@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<catalogue id="tf" name="Testfaction" xmlns="http://www.battlescribe.net/schema/catalogueSchema">
+  <entryLinks>
+    <entryLink id="tf-shared" name="Shared Legend" targetId="u-legend" type="selectionEntry"/>
+  </entryLinks>
+  <sharedSelectionEntries>
+    <selectionEntry id="bt" name="Battle Traits: Testfaction" type="upgrade">
+      <profiles>
+        <profile id="bt1" name="Test Trait" typeName="Ability (Activated)">
+          <characteristics>
+            <characteristic name="Timing">End of Your Turn</characteristic>
+            <characteristic name="Declare"></characteristic>
+            <characteristic name="Effect">Lorem trait effect.</characteristic>
+            <characteristic name="Keywords"></characteristic>
+          </characteristics>
+        </profile>
+        <profile id="bt2" name="Test Army Passive" typeName="Ability (Passive)">
+          <characteristics>
+            <characteristic name="Effect">Lorem army passive.</characteristic>
+          </characteristics>
+        </profile>
+      </profiles>
+    </selectionEntry>
+  </sharedSelectionEntries>
+  <sharedSelectionEntryGroups>
+    <selectionEntryGroup id="g-form" name="Battle Formations: Testfaction">
+      <selectionEntries>
+        <selectionEntry id="f1" name="Test Formation" type="upgrade">
+          <profiles>
+            <profile id="f1p" name="Test Formation Ability" typeName="Ability (Activated)">
+              <characteristics>
+                <characteristic name="Timing">Once Per Turn (Army), Any Hero Phase</characteristic>
+                <characteristic name="Declare"></characteristic>
+                <characteristic name="Effect">Lorem formation effect.</characteristic>
+              </characteristics>
+            </profile>
+          </profiles>
+        </selectionEntry>
+      </selectionEntries>
+    </selectionEntryGroup>
+    <selectionEntryGroup id="g-asp" name="Aspects of the Deepwoods">
+      <selectionEntries>
+        <selectionEntry id="a1" name="Test Aspect" type="upgrade">
+          <profiles>
+            <profile id="a1p" name="Test Aspect" typeName="Ability (Passive)">
+              <characteristics><characteristic name="Effect">Lorem aspect effect.</characteristic></characteristics>
+            </profile>
+          </profiles>
+        </selectionEntry>
+        <selectionEntry id="a2" name="Test Reacting Aspect" type="upgrade">
+          <profiles>
+            <profile id="a2p" name="Test Reacting Aspect" typeName="Ability (Activated)">
+              <characteristics>
+                <characteristic name="Timing">Once Per Battle, Reaction: You declared the 'Test Trait' ability</characteristic>
+                <characteristic name="Effect">Lorem reacting aspect.</characteristic>
+              </characteristics>
+            </profile>
+          </profiles>
+        </selectionEntry>
+      </selectionEntries>
+    </selectionEntryGroup>
+    <selectionEntryGroup id="g-art" name="Artefacts of Power">
+      <selectionEntryGroups>
+        <selectionEntryGroup id="g-rel" name="Test Relics">
+          <selectionEntries>
+            <selectionEntry id="r1" name="Test Relic" type="upgrade">
+              <profiles>
+                <profile id="r1p" name="Test Relic" typeName="Ability (Passive)">
+                  <characteristics><characteristic name="Effect">Lorem relic effect.</characteristic></characteristics>
+                </profile>
+              </profiles>
+            </selectionEntry>
+          </selectionEntries>
+        </selectionEntryGroup>
+      </selectionEntryGroups>
+    </selectionEntryGroup>
+    <selectionEntryGroup id="g-art2" name="Artefacts of Power">
+      <selectionEntryGroups>
+        <selectionEntryGroup id="g-rel2" name="Test Relics">
+          <selectionEntries>
+            <selectionEntry id="r2" name="Test Relic" type="upgrade">
+              <profiles>
+                <profile id="r2p" name="Test Relic" typeName="Ability (Passive)">
+                  <characteristics><characteristic name="Effect">Lorem relic effect.</characteristic></characteristics>
+                </profile>
+              </profiles>
+            </selectionEntry>
+          </selectionEntries>
+        </selectionEntryGroup>
+      </selectionEntryGroups>
+    </selectionEntryGroup>
+    <selectionEntryGroup id="g-trait" name="Heroic Traits">
+      <selectionEntries>
+        <selectionEntry id="h1" name="Test Heroic Trait" type="upgrade">
+          <profiles>
+            <profile id="h1p" name="Test Heroic Trait" typeName="Ability (Activated)">
+              <characteristics>
+                <characteristic name="Timing">Once Per Battle, Your Movement Phase</characteristic>
+                <characteristic name="Effect">Lorem heroic trait.</characteristic>
+              </characteristics>
+            </profile>
+          </profiles>
+        </selectionEntry>
+      </selectionEntries>
+    </selectionEntryGroup>
+    <selectionEntryGroup id="g-sl" name="Spell Lores">
+      <selectionEntries>
+        <selectionEntry id="sl1" name="Lore of Tests" type="upgrade">
+          <entryLinks>
+            <entryLink id="sl1l" name="Lore of Tests" targetId="lore-1" type="selectionEntryGroup"/>
+          </entryLinks>
+        </selectionEntry>
+      </selectionEntries>
+    </selectionEntryGroup>
+    <selectionEntryGroup id="g-ml" name="Manifestation Lores">
+      <selectionEntries>
+        <selectionEntry id="ml1" name="Manifestations of Testing" type="upgrade">
+          <entryLinks>
+            <entryLink id="ml1l" name="Manifestations of Testing" targetId="lore-2" type="selectionEntryGroup"/>
+          </entryLinks>
+        </selectionEntry>
+      </selectionEntries>
+    </selectionEntryGroup>
+    <selectionEntryGroup id="g-bw" name="Battle Wounds + Scars">
+      <selectionEntries>
+        <selectionEntry id="bw1" name="Test Scar" type="upgrade">
+          <profiles>
+            <profile id="bw1p" name="Test Scar" typeName="Ability (Passive)">
+              <characteristics><characteristic name="Effect">Lorem scar.</characteristic></characteristics>
+            </profile>
+          </profiles>
+        </selectionEntry>
+      </selectionEntries>
+    </selectionEntryGroup>
+  </sharedSelectionEntryGroups>
+</catalogue>

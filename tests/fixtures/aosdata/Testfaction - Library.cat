@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<catalogue id="tf-lib" name="Testfaction - Library" library="true" xmlns="http://www.battlescribe.net/schema/catalogueSchema">
+  <sharedSelectionEntries>
+    <selectionEntry id="u-hero" name="Test Hero" type="unit">
+      <categoryLinks>
+        <categoryLink id="c1" name="HERO" targetId="k1"/>
+        <categoryLink id="c2" name="TESTFACTION" targetId="k2"/>
+        <categoryLink id="c3" name="WIZARD (1)" targetId="k3"/>
+        <categoryLink id="c4" name="WARD (6+)" targetId="k4"/>
+      </categoryLinks>
+      <profiles>
+        <profile id="p1" name="Test Hero" typeName="Unit">
+          <characteristics>
+            <characteristic name="Move">6"</characteristic>
+            <characteristic name="Health">7</characteristic>
+            <characteristic name="Save">5+</characteristic>
+            <characteristic name="Control">2</characteristic>
+          </characteristics>
+        </profile>
+        <profile id="p2" name="Test Spell" typeName="Ability (Spell)">
+          <characteristics>
+            <characteristic name="Timing">Your Hero Phase</characteristic>
+            <characteristic name="Casting Value">7</characteristic>
+            <characteristic name="Declare">Lorem declare **^^Testfaction^^** unit.</characteristic>
+            <characteristic name="Effect">Lorem spell effect.</characteristic>
+            <characteristic name="Keywords">**^^Spell^^**</characteristic>
+          </characteristics>
+        </profile>
+        <profile id="p3" name="Test Passive" typeName="Ability (Passive)">
+          <characteristics>
+            <characteristic name="Keywords"></characteristic>
+            <characteristic name="Effect">Lorem passive effect.</characteristic>
+          </characteristics>
+        </profile>
+        <profile id="p4" name="Any Combat Ability" typeName="Ability (Activated)">
+          <characteristics>
+            <characteristic name="Timing">Any Combat Phase</characteristic>
+            <characteristic name="Declare"></characteristic>
+            <characteristic name="Effect">Lorem combat effect.</characteristic>
+            <characteristic name="Keywords"></characteristic>
+            <characteristic name="Used By"></characteristic>
+          </characteristics>
+        </profile>
+        <profile id="p5" name="Test Command" typeName="Ability (Command)">
+          <characteristics>
+            <characteristic name="Timing">Enemy Combat Phase</characteristic>
+            <characteristic name="Cost">1</characteristic>
+            <characteristic name="Declare">Lorem command declare.</characteristic>
+            <characteristic name="Effect">Lorem command effect.</characteristic>
+            <characteristic name="Keywords"></characteristic>
+          </characteristics>
+        </profile>
+      </profiles>
+      <selectionEntries>
+        <selectionEntry id="m-hero" name="Test Hero" type="model">
+          <constraints>
+            <constraint id="k-1" type="min" value="1" field="selections" scope="parent"/>
+            <constraint id="k-2" type="max" value="1" field="selections" scope="parent"/>
+          </constraints>
+          <selectionEntries>
+            <selectionEntry id="w-hero" name="Test Staff" type="upgrade">
+              <profiles>
+                <profile id="wp-hero" name="Test Staff" typeName="Melee Weapon">
+                  <characteristics>
+                    <characteristic name="Atk">4</characteristic>
+                    <characteristic name="Hit">3+</characteristic>
+                    <characteristic name="Wnd">3+</characteristic>
+                    <characteristic name="Rnd">1</characteristic>
+                    <characteristic name="Dmg">D3</characteristic>
+                    <characteristic name="Ability">-</characteristic>
+                  </characteristics>
+                </profile>
+              </profiles>
+            </selectionEntry>
+          </selectionEntries>
+        </selectionEntry>
+      </selectionEntries>
+    </selectionEntry>
+    <selectionEntry id="u-hunt" name="Test Hunters with Test Scythes" type="unit">
+      <categoryLinks>
+        <categoryLink id="c5" name="INFANTRY" targetId="k5"/>
+        <categoryLink id="c6" name="TESTFACTION" targetId="k2"/>
+      </categoryLinks>
+      <entryLinks>
+        <entryLink id="hl1" name="Champion" targetId="shared-champ" type="selectionEntry"/>
+        <entryLink id="hl2" name="General" targetId="shared-general" type="selectionEntry"/>
+      </entryLinks>
+      <profiles>
+        <profile id="p6" name="Test Hunters with Test Scythes" typeName="Unit">
+          <characteristics>
+            <characteristic name="Move">5"</characteristic>
+            <characteristic name="Health">5</characteristic>
+            <characteristic name="Save">4+</characteristic>
+            <characteristic name="Control">2</characteristic>
+          </characteristics>
+        </profile>
+        <profile id="p7" name="Shared Thicket" typeName="Ability (Activated)">
+          <characteristics>
+            <characteristic name="Timing">Any Combat Phase</characteristic>
+            <characteristic name="Declare"></characteristic>
+            <characteristic name="Effect">Lorem shared thicket effect.</characteristic>
+            <characteristic name="Keywords"></characteristic>
+          </characteristics>
+        </profile>
+      </profiles>
+      <selectionEntries>
+        <selectionEntry id="m-hunt" name="Test Hunter" type="model">
+          <constraints>
+            <constraint id="k-3" type="min" value="3" field="selections" scope="parent"/>
+            <constraint id="k-4" type="max" value="3" field="selections" scope="parent"/>
+          </constraints>
+          <selectionEntries>
+            <selectionEntry id="w-hunt" name="Test Scythe" type="upgrade">
+              <profiles>
+                <profile id="wp-hunt" name="Test Scythe" typeName="Melee Weapon">
+                  <characteristics>
+                    <characteristic name="Atk">3</characteristic>
+                    <characteristic name="Hit">3+</characteristic>
+                    <characteristic name="Wnd">3+</characteristic>
+                    <characteristic name="Rnd">1</characteristic>
+                    <characteristic name="Dmg">3</characteristic>
+                    <characteristic name="Ability">Anti-charge (+1 Rend)</characteristic>
+                  </characteristics>
+                </profile>
+              </profiles>
+            </selectionEntry>
+          </selectionEntries>
+        </selectionEntry>
+      </selectionEntries>
+    </selectionEntry>
+    <selectionEntry id="u-mixed" name="Test Mixed Unit" type="unit">
+      <profiles>
+        <profile id="pm1" name="Test Mixed Unit" typeName="Unit">
+          <characteristics>
+            <characteristic name="Move">5"</characteristic><characteristic name="Health">1</characteristic>
+            <characteristic name="Save">5+</characteristic><characteristic name="Control">1</characteristic>
+          </characteristics>
+        </profile>
+      </profiles>
+      <selectionEntries>
+        <selectionEntry id="mm1" name="Test Leader" type="model">
+          <constraints><constraint id="mk1" type="min" value="1" field="selections" scope="parent"/></constraints>
+        </selectionEntry>
+        <selectionEntry id="mm2" name="Test Grunt" type="model">
+          <constraints><constraint id="mk2" type="min" value="9" field="selections" scope="parent"/></constraints>
+        </selectionEntry>
+      </selectionEntries>
+    </selectionEntry>
+    <selectionEntry id="u-hunt-v" name="Test Hunters with Test Scythes (Scourge of Testing)" type="unit">
+      <profiles>
+        <profile id="p8" name="Test Hunters with Test Scythes (Scourge of Testing)" typeName="Unit">
+          <characteristics>
+            <characteristic name="Move">5"</characteristic>
+            <characteristic name="Health">6</characteristic>
+            <characteristic name="Save">4+</characteristic>
+            <characteristic name="Control">2</characteristic>
+          </characteristics>
+        </profile>
+      </profiles>
+    </selectionEntry>
+    <selectionEntry id="u-hive" name="Test Hive" type="unit">
+      <categoryLinks>
+        <categoryLink id="c7" name="MANIFESTATION" targetId="cat-man"/>
+        <categoryLink id="c8" name="ENDLESS SPELL" targetId="cat-es"/>
+      </categoryLinks>
+      <profiles>
+        <profile id="p9" name="Test Hive" typeName="Manifestation">
+          <characteristics>
+            <characteristic name="Move">8"</characteristic>
+            <characteristic name="Health">5</characteristic>
+            <characteristic name="Save">5+</characteristic>
+            <characteristic name="Banishment">8+</characteristic>
+          </characteristics>
+        </profile>
+        <profile id="p9b" name="Hive Buzz" typeName="Ability (Activated)">
+          <characteristics>
+            <characteristic name="Timing">End of Any Turn</characteristic>
+            <characteristic name="Effect">Lorem hive buzz.</characteristic>
+          </characteristics>
+        </profile>
+      </profiles>
+    </selectionEntry>
+    <selectionEntry id="u-wood" name="Test Wood" type="unit">
+      <categoryLinks>
+        <categoryLink id="c9" name="FACTION TERRAIN" targetId="cat-ft"/>
+      </categoryLinks>
+      <profiles>
+        <profile id="p10" name="Test Wood" typeName="Unit">
+          <characteristics>
+            <characteristic name="Move">-</characteristic>
+            <characteristic name="Health">8</characteristic>
+            <characteristic name="Save">4+</characteristic>
+            <characteristic name="Control">-</characteristic>
+          </characteristics>
+        </profile>
+      </profiles>
+    </selectionEntry>
+  </sharedSelectionEntries>
+</catalogue>

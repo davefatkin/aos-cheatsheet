@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<catalogue id="amb" name="Ambiguous" xmlns="http://www.battlescribe.net/schema/catalogueSchema">
+  <sharedSelectionEntryGroups>
+    <selectionEntryGroup id="ga1" name="Heroic Traits">
+      <selectionEntries>
+        <selectionEntry id="ga1e" name="Twin Trait" type="upgrade">
+          <profiles><profile id="ga1p" name="Twin Trait" typeName="Ability (Passive)">
+            <characteristics><characteristic name="Effect">Lorem version one.</characteristic></characteristics>
+          </profile></profiles>
+        </selectionEntry>
+      </selectionEntries>
+    </selectionEntryGroup>
+    <selectionEntryGroup id="ga2" name="Artefacts of Power">
+      <selectionEntries>
+        <selectionEntry id="ga2e" name="Twin Trait" type="upgrade">
+          <profiles><profile id="ga2p" name="Twin Trait" typeName="Ability (Passive)">
+            <characteristics><characteristic name="Effect">Lorem version two.</characteristic></characteristics>
+          </profile></profiles>
+        </selectionEntry>
+      </selectionEntries>
+    </selectionEntryGroup>
+    <selectionEntryGroup id="ga3" name="Heroic Traits">
+      <selectionEntries>
+        <selectionEntry id="ga3e" name="Soft Twin" type="upgrade">
+          <profiles><profile id="ga3p" name="Soft Twin" typeName="Ability (Passive)">
+            <characteristics><characteristic name="Effect">Lorem  same’s text.</characteristic></characteristics>
+          </profile></profiles>
+        </selectionEntry>
+        <selectionEntry id="ga4e" name="Soft Twin" type="upgrade">
+          <profiles><profile id="ga4p" name="Soft Twin" typeName="Ability (Passive)">
+            <characteristics><characteristic name="Effect">Lorem same's text.</characteristic></characteristics>
+          </profile></profiles>
+        </selectionEntry>
+      </selectionEntries>
+    </selectionEntryGroup>
+  </sharedSelectionEntryGroups>
+</catalogue>

@@ -1,0 +1,6 @@
+# Export name (normalized: lowercase, straight apostrophes) = aos-data name.
+# Names only, never rules text. Checked 2026-12-18.
+[aliases]
+"kurnoth hunters with greatscythes" = "Kurnoth Hunters with Kurnoth Scythes"
+"kurnoth hunters with greatswords" = "Kurnoth Hunters with Kurnoth Greatswords"
+"kurnoth hunters with greatbows" = "Kurnoth Hunters with Kurnoth Greatbows"

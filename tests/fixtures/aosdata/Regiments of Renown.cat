@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<catalogue id="ror" name="Regiments of Renown" xmlns="http://www.battlescribe.net/schema/catalogueSchema">
+  <sharedSelectionEntries>
+    <selectionEntry id="ror-1" name="Regiment of Renown: Test Slayer RoR" type="upgrade">
+      <profiles>
+        <profile id="rorp" name="Lorem RoR Rule" typeName="Ability (Activated)">
+          <characteristics>
+            <characteristic name="Timing">Your Hero Phase</characteristic>
+            <characteristic name="Effect">Lorem regiment rule.</characteristic>
+          </characteristics>
+        </profile>
+      </profiles>
+      <entryLinks>
+        <entryLink id="ror-1l" name="Test Slayer" targetId="u-slayer" type="selectionEntry"/>
+      </entryLinks>
+    </selectionEntry>
+  </sharedSelectionEntries>
+</catalogue>

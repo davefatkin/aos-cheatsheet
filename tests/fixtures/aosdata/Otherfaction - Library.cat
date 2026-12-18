@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<catalogue id="of-lib" name="Otherfaction - Library" library="true" xmlns="http://www.battlescribe.net/schema/catalogueSchema">
+  <sharedSelectionEntries>
+    <selectionEntry id="u-slayer" name="Test Slayer" type="unit">
+      <categoryLinks><categoryLink id="c10" name="HERO" targetId="k1"/></categoryLinks>
+      <profiles>
+        <profile id="p11" name="Test Slayer" typeName="Unit">
+          <characteristics>
+            <characteristic name="Move">4"</characteristic>
+            <characteristic name="Health">8</characteristic>
+            <characteristic name="Save">5+</characteristic>
+            <characteristic name="Control">2</characteristic>
+          </characteristics>
+        </profile>
+      </profiles>
+    </selectionEntry>
+    <selectionEntry id="u-legend" name="Shared Legend" type="unit">
+      <profiles>
+        <profile id="pl1" name="Shared Legend" typeName="Unit">
+          <characteristics>
+            <characteristic name="Move">10"</characteristic><characteristic name="Health">20</characteristic>
+            <characteristic name="Save">3+</characteristic><characteristic name="Control">10</characteristic>
+          </characteristics>
+        </profile>
+      </profiles>
+    </selectionEntry>
+  </sharedSelectionEntries>
+</catalogue>

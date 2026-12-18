@@ -1,0 +1,27 @@
+                                                   BATTLE PROFILES
+                                                   DECEMBER 2026
+                                                   TESTFACTION                                                                        UPDATED
+
+HEROES                         UNIT SIZE   POINTS      REGIMENT OPTIONS                         NOTES                               BASE SIZE
+✹A
+  lpha Test Hero                 1        660 (+40)   0-1 Forest Sentinel, Any Testfaction                                           160mm
+                                                                                                Lorem ipsum dolor sit amet
+Plain Test Unit                    1         260       Any Testfaction                                                               40mm
+✹ Th
+  e Test Lady                    1       260 (-20)   Any Testfaction                                                                 80mm
+
+UNITS                          UNIT SIZE   POINTS      RELEVANT KEY WORDS                       NOTES                               BASE SIZE
+✹K  est Hunters with             3       170 (-20)   Kurnothi, Infantry                                                             50mm
+   Test Bows
+Test Hunters                       3         200       Kurnothi, Infantry                                                             50mm
+with Test Scythes
+                                                                                                Lorem ipsum dolor sit amet
+✹ S courge of Testing                                                                         consectetur adipiscing elit sed
+                                   1       260 (-30)   0-1 Forest Sentinel, Any Testfaction                                           105 × 70mm
+  Test Ancient                                                                                  do eiusmod tempor
+                                                                                                incididunt.
+
+                                                   BATTLE PROFILES
+                                                   OTHERFACTION
+HEROES                         UNIT SIZE   POINTS      REGIMENT OPTIONS                         NOTES                               BASE SIZE
+Other Unit                         1         999       Any Otherfaction                                                              40mm

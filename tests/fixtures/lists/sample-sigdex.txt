@@ -1,0 +1,43 @@
+Swordfish II 1960/2000 pts
+
+Sylvaneth
+Glade Defenders
+General's Handbook 2026-27
+Drops: 4
+Wounds: 109
+Spell Lore - Lore of the Deepwood
+Prayer Lore - Lore of the Spirit-Song
+Manifestation Lore - Manifestations of the Deepwood
+
+Battle Tactic Cards: Burning for Vengeance, Flanking Firestorm
+
+General's Regiment
+Warsong Revenant (190)
+• General
+• Seed of Rebirth
+• Realmroot Guide
+Kurnoth Hunters with Kurnoth Scythes (400)
+• Reinforced
+• Aspect of Heartwood (10)
+Spite-Revenants (100)
+
+Regiment 1
+Belthanos, First Thorn of Kurnoth (290)
+Kurnoth Hunters with Kurnoth Greatswords (420)
+• Reinforced
+
+Regiment 2
+The Lady of Vines (280)
+
+Faction Terrain
+Awakened Wyldwood
+
+Regiments of Renown
+Gotrek Gurnisson (270)
+Gotrek Gurnisson
+
+
+Created with Sigdex: sigdex.io
+App Version: 26.1.1
+Server Version: 4.2.4
+Data Version: v38

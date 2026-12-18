@@ -1,0 +1,104 @@
+import pytest
+
+from aoscs.model import ListSpec, RoREntry, UnitEntry
+from aoscs.resolve import ResolveError, load_aliases, normalize, resolve
+from aoscs.source_aosdata import load_catalog
+
+
+@pytest.fixture
+def cat(fx_data):
+    return load_catalog(fx_data, "Testfaction")
+
+
+def spec(units=(), enh=None, cards=(), ror=(), formation="Test Formation", spell_lore="Lore of Tests",
+         manifestation_lore="Manifestations of Testing", terrain=("Test Wood",), app="gw"):
+    enh = enh or {}
+    us = [UnitEntry(n, 100, "General's Regiment", enhancements=[(e, None) for e in enh.get(n, [])]) for n in units]
+    return ListSpec(name="L", points=1000, limit=2000, faction="Testfaction", formation=formation, ghb=None,
+                    drops=1, spell_lore=spell_lore, prayer_lore=None, manifestation_lore=manifestation_lore,
+                    tactic_cards=list(cards), units=us,
+                    ror=[RoREntry(n, 100, list(m)) for n, m in ror], faction_terrain=list(terrain),
+                    app=app, app_version="", unparsed=[])
+
+
+def test_normalize():
+    assert normalize("  Ylthari’s   Guardians ") == "ylthari's guardians"
+
+
+def test_exact_alias_and_variant_exclusion(cat):
+    army = resolve(spec(units=["Test Hero", "Hunters Alias"]), cat, {"hunters alias": "Test Hunters with Test Scythes"})
+    assert army.units[1].warscroll.name == "Test Hunters with Test Scythes"  # not the Scourge variant
+
+
+def test_scourge_prefix_finds_variant(cat):
+    army = resolve(spec(units=["Scourge of Testing Test Hunters with Test Scythes"]), cat, {})
+    assert army.units[0].warscroll.name == "Test Hunters with Test Scythes (Scourge of Testing)"
+
+
+def test_unresolved_collects_all_with_candidates(cat):
+    with pytest.raises(ResolveError) as e:
+        resolve(spec(units=["Test Heroo", "Nonsense Unit"], enh={"Test Heroo": ["Bogus Trait"]}), cat, {})
+    kinds = {(u.kind, u.name) for u in e.value.unresolved}
+    assert kinds == {("unit", "Test Heroo"), ("unit", "Nonsense Unit"), ("enhancement", "Bogus Trait")}
+    assert "Test Hero" in next(u for u in e.value.unresolved if u.name == "Test Heroo").candidates
+
+
+def test_unresolved_formation_and_lore(cat):
+    with pytest.raises(ResolveError) as e:
+        resolve(spec(units=["Test Hero"], formation="Bad Formation", spell_lore="Bad Lore"), cat, {})
+    assert {(u.kind, u.name) for u in e.value.unresolved} == {("formation", "Bad Formation"), ("lore", "Bad Lore")}
+
+
+def test_missing_card_warns_and_ror_resolves(cat):
+    army = resolve(spec(units=["Test Hero"], cards=["Nope Card", "Test Card"], ror=[("Test Slayer RoR", ["Test Slayer"])]), cat, {})
+    assert any("Nope Card" in w for w in army.warnings)
+    assert [c.name for c in army.tactic_cards] == ["Test Card"]
+    assert any(u.warscroll.name == "Test Slayer" for u in army.units)
+
+
+def test_duplicate_entries_collapse(cat):
+    army = resolve(spec(units=["Test Hero", "Test Hero"]), cat, {})
+    assert len(army.units) == 1 and army.units[0].count == 2
+
+
+def test_army_parts(cat):
+    army = resolve(spec(units=["Test Hero"], enh={"Test Hero": ["Test Aspect"]}), cat, {})
+    assert army.enhancements[0][:2] == ("Test Hero", "Test Aspect")
+    assert army.enhancements[0][2][0].label == "Test Hero"
+    assert [a.name for a in army.formation] == ["Test Formation Ability"]
+    assert [a.name for a in army.spells] == ["Test Bolt", "Summon Test Hive"]
+    assert [m.name for m in army.manifestations] == ["Test Hive"]
+    assert [t.name for t in army.terrain] == ["Test Wood"]
+    assert {a.name for a in army.battle_traits} == {"Test Trait", "Test Army Passive"}
+    assert cat.units["Test Hero"].abilities[0].label == "Test Hero"  # catalog not mutated
+
+
+def test_load_aliases(tmp_path):
+    p = tmp_path / "a.toml"
+    p.write_text('[aliases]\n"Foo’s Bar" = "Real Name"\n')
+    assert load_aliases(p) == {"foo's bar": "Real Name"}
+    assert load_aliases(tmp_path / "missing.toml") == {}
+
+
+# --- final review fixes -------------------------------------------------------
+
+def test_universal_manifestation_lore_resolves(cat):
+    army = resolve(spec(units=["Test Hero"], manifestation_lore="Universal Test Lore"), cat, {})
+    assert [m.name for m in army.manifestations] == ["Universal Test Thing"]
+
+
+def test_ror_abilities_in_army(cat):
+    army = resolve(spec(units=["Test Hero"], ror=[("Test Slayer RoR", ["Test Slayer"])]), cat, {})
+    assert [(a.name, a.label) for a in army.ror_abilities] == [("Lorem RoR Rule", "Test Slayer RoR")]
+
+
+def test_ambiguous_enhancement_fails_only_when_used(fx_data):
+    amb = load_catalog(fx_data, "Ambiguous")
+    s = spec(units=[], formation=None, spell_lore=None, manifestation_lore=None, terrain=())
+    s.faction = "Ambiguous"
+    resolve(s, amb, {})  # unused: fine
+    amb.units["Test Hero"] = load_catalog(fx_data, "Testfaction").units["Test Hero"]
+    with pytest.raises(ResolveError) as e:
+        resolve(spec(units=["Test Hero"], enh={"Test Hero": ["Twin Trait"]}, formation=None, spell_lore=None,
+                     manifestation_lore=None, terrain=()), amb, {})
+    assert e.value.unresolved[0].kind == "enhancement" and "ambiguous" in e.value.unresolved[0].candidates[0]

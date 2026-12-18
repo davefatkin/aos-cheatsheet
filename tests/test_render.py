@@ -1,0 +1,93 @@
+from aoscs.model import Ability, ArmyUnit, Block, Entry, Section, Sheet, TacticCard, UnitEntry, Warscroll, Weapon
+from aoscs.render import render_html
+from aoscs.timing import parse_timing
+
+
+def ab(name="Lorem Ability", effect="Lorem effect.", **kw):
+    return Ability(name=name, label="Test Unit", timing=parse_timing(kw.pop("timing", "Your Hero Phase")), effect=effect, **kw)
+
+
+def ws(name="Test Unit", kind="unit", weapons=None, models_min=1, **kw):
+    base = dict(id=name, name=name, kind=kind, move='6"', health="5", save="4+", control="2", ward=None,
+                banishment=None, keywords=["INFANTRY", "WARD (6+)"], weapons=weapons or [], abilities=[],
+                models_min=models_min, cost=None)
+    base.update(kw)
+    return Warscroll(**base)
+
+
+def sheet(sections=(), warscrolls=(), cards=(), notes=None):
+    return Sheet(header={"name": "Lorem List", "faction": "Testfaction", "formation": "Test Formation",
+                         "points": "1980/2000", "drops": "4", "app": "GW app 1.42.0"},
+                 sections=list(sections), warscrolls=list(warscrolls), tactic_cards=list(cards), notes=notes,
+                 footer="aos-data @abc1234 (2026-12-14)")
+
+
+def sheet_with_effect(text):
+    return sheet([Section("hero", "Hero Phase", [Block("Your turn", [Entry("TEST UNIT", ab(effect=text), "CV 7")])])])
+
+
+def test_escapes_and_inches():
+    html = render_html(sheet_with_effect('Within ½" & <3 models, ‘quoted’ **bold** ^^sylvaneth^^'), 2, 7)
+    assert 'Within ½" &amp; &lt;3 models, ‘quoted’ <b>bold</b> <span class="kw">SYLVANETH</span>' in html
+
+
+def test_entry_parts():
+    a = ab(declare="Lorem declare.", used_by="Lorem user.")
+    html = render_html(sheet([Section("hero", "Hero Phase", [Block("Your turn", [Entry("TEST UNIT", a, "1/turn")])])]), 2, 7)
+    assert "TEST UNIT - Lorem Ability" in html and "1/turn" in html
+    assert "Declare:" in html and "Effect:" in html and "Used By:" in html
+    assert html.index("Declare:") < html.index("Effect:")
+
+
+def test_reinforced_size_and_no_empty_weapon_table():
+    melee = Weapon("Lorem Blade", "melee", "", "3", "3+", "3+", "1", "2", "Anti-charge (+1 Rend)")
+    unit = ArmyUnit(UnitEntry("Test Unit", 400, "R", reinforced=True), ws(weapons=[melee], models_min=3))
+    manif = ws(name="Test Hive", kind="manifestation", control=None, banishment="8+", keywords=["MANIFESTATION"])
+    html = render_html(sheet(warscrolls=[unit, manif]), 2, 7)
+    assert "6 models" in html and "400 pts" in html
+    assert html.count('<table class="weapons"') == 1
+    assert "Banish" in html and "8+" in html
+    assert "Anti-charge (+1 Rend)" in html
+
+
+def test_duplicate_count_shown():
+    unit = ArmyUnit(UnitEntry("Test Unit", 100, "R"), ws(), count=2)
+    assert "×2" in render_html(sheet(warscrolls=[unit]), 2, 7)
+
+
+def test_override_marker_and_columns():
+    a = ab(overridden=True, cite="a1b2c3d4 p2")
+    html = render_html(sheet([Section("hero", "Hero Phase", [Block("Your turn", [Entry("TEST UNIT", a)])])]), 3, 6.5)
+    assert "†" in html and "columns: 3" in html and "6.5pt" in html
+
+
+def test_header_cards_notes_footer():
+    card = TacticCard("Lorem Card", "Lorem intro.", [("Affray: One", "Lorem one."), ("Strike: Two", "Lorem two.")])
+    html = render_html(sheet(cards=[card], notes="Remember the **thing** & stuff"), 2, 7)
+    for s in ("Lorem List", "Testfaction", "Test Formation", "1980/2000", "Drops 4", "Lorem Card", "Affray: One",
+              "Lorem two.", "Notes", "Remember the <b>thing</b> &amp; stuff", "aos-data @abc1234"):
+        assert s in html, s
+    assert html.startswith("<!DOCTYPE html>") and "@page" in html and "Letter" in html
+
+
+def test_font_stack_avoids_emoji_fallback():
+    # On WSL fontconfig maps "Arial" to Noto Color Emoji (digits render as emoji glyphs).
+    html = render_html(sheet(), 2, 7)
+    stack = html.split("font:", 1)[1].split(";", 1)[0]
+    assert stack.index("Nimbus Sans") < stack.index("Arial")
+
+
+def test_blank_lines_collapse_and_no_duplicate_subheading():
+    s = sheet([Section("always", "Always On", [Block("Always on", [Entry("X", ab(effect="one\n\n\ntwo"))])])])
+    html = render_html(s, 2, 7)
+    assert "one<br>two" in html
+    assert "<h3>" not in html
+
+
+def test_nothing_below_six_point_floor():
+    import re
+    html = render_html(sheet(), 3, 6)
+    css = html.split("<style>", 1)[1].split("</style>", 1)[0]
+    assert not re.search(r"font-size:\s*[\d.]+em", css), "em-relative sizes can drop below 6pt"
+    sizes = [float(x) for x in re.findall(r"font(?:-size)?:\s*([\d.]+)pt", css)]
+    assert sizes and min(sizes) >= 6

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<catalogue id="lores" name="Lores" library="true" xmlns="http://www.battlescribe.net/schema/catalogueSchema">
+  <sharedSelectionEntries>
+  </sharedSelectionEntries>
+  <sharedSelectionEntryGroups>
+    <selectionEntryGroup id="lore-1" name="Lore of Tests">
+      <selectionEntries>
+    <selectionEntry id="lore-1-bolt" name="Test Bolt" type="upgrade">
+          <profiles>
+            <profile id="l1p" name="Test Bolt" typeName="Ability (Spell)">
+              <characteristics>
+                <characteristic name="Timing">Your Hero Phase</characteristic>
+                <characteristic name="Casting Value">6</characteristic>
+                <characteristic name="Declare">Lorem bolt declare.</characteristic>
+                <characteristic name="Effect">Lorem bolt effect.</characteristic>
+                <characteristic name="Keywords">**^^Spell^^**</characteristic>
+              </characteristics>
+            </profile>
+          </profiles>
+        </selectionEntry>
+      </selectionEntries>
+    </selectionEntryGroup>
+    <selectionEntryGroup id="lore-2" name="Manifestations of Testing">
+      <selectionEntries>
+    <selectionEntry id="lore-2-sum" name="Summon Test Hive" type="upgrade">
+          <profiles>
+            <profile id="l2p" name="Summon Test Hive" typeName="Ability (Spell)">
+              <characteristics>
+                <characteristic name="Timing">Your Hero Phase</characteristic>
+                <characteristic name="Casting Value">6</characteristic>
+                <characteristic name="Declare">Lorem summon declare.</characteristic>
+                <characteristic name="Effect">Lorem summon effect.</characteristic>
+                <characteristic name="Keywords">**^^Spell^^**, **^^Summon^^**</characteristic>
+              </characteristics>
+            </profile>
+          </profiles>
+        </selectionEntry>
+      </selectionEntries>
+      <entryLinks>
+        <entryLink id="l2hive" name="Test Hive" targetId="u-hive" type="selectionEntry"/>
+      </entryLinks>
+    </selectionEntryGroup>
+    <selectionEntryGroup id="lore-u" name="Universal Test Lore">
+      <selectionEntries>
+        <selectionEntry id="lore-u-s" name="Summon Universal Test Thing" type="upgrade">
+          <profiles>
+            <profile id="lus" name="Summon Universal Test Thing" typeName="Ability (Spell)">
+              <characteristics>
+                <characteristic name="Timing">Your Hero Phase</characteristic>
+                <characteristic name="Casting Value">7</characteristic>
+                <characteristic name="Effect">Lorem universal summon.</characteristic>
+              </characteristics>
+            </profile>
+          </profiles>
+        </selectionEntry>
+      </selectionEntries>
+    </selectionEntryGroup>
+  </sharedSelectionEntryGroups>
+</catalogue>

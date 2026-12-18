@@ -1,0 +1,46 @@
+@page { size: Letter; margin: 0.25in; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font: {{FONT}}pt/1.18 "Nimbus Sans", "Liberation Sans", Arial, Helvetica, "DejaVu Sans", sans-serif;
+  color: #000;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.sheet { columns: {{COLUMNS}}; column-gap: 0.15in; column-fill: auto; column-rule: 0.4pt solid #bbb; }
+header.top {
+  column-span: all;
+  display: flex; flex-wrap: wrap; gap: 0 1.2em; align-items: baseline;
+  border-bottom: 1.2pt solid #000; padding-bottom: 1.5pt; margin-bottom: 3pt;
+}
+header.top .name { font-size: {{FONT_H}}pt; font-weight: 700; }
+header.top .meta { color: #222; }
+h2 {
+  font-size: {{FONT_H}}pt; text-transform: uppercase; letter-spacing: 0.04em;
+  margin: 4pt 0 1.5pt; padding: 0.5pt 2pt; background: #000; color: #fff;
+  break-after: avoid;
+}
+h3 {
+  font-size: {{FONT_B}}pt; margin: 2pt 0 1pt; padding: 0 2pt; background: #e4e4e4;
+  font-style: italic; break-after: avoid;
+}
+.entry { margin: 0 0 2pt; break-inside: avoid; }
+.entry .label { font-weight: 700; }
+.badge { display: inline-block; border: 0.4pt solid #555; border-radius: 2pt; padding: 0 1.5pt; font-size: {{FONT_S}}pt; }
+.dagger { font-weight: 700; }
+.k { font-style: italic; font-weight: 700; }
+.kw { font-weight: 700; }
+.warscroll { border: 0.5pt solid #000; margin: 0 0 3pt; padding: 1.5pt 2pt; break-inside: avoid; }
+.warscroll .wname { font-weight: 700; text-transform: uppercase; }
+.warscroll .size { float: right; }
+.stats { display: flex; gap: 0.9em; margin: 1pt 0; }
+.stats b { margin-right: 0.25em; }
+table.weapons { width: 100%; border-collapse: collapse; margin: 1pt 0; }
+table.weapons th, table.weapons td { padding: 0 1.5pt; text-align: center; border-bottom: 0.3pt solid #aaa; }
+table.weapons th:first-child, table.weapons td:first-child { text-align: left; }
+table.weapons td.wab { text-align: left; font-size: {{FONT_S}}pt; }
+.keywords { font-size: {{FONT_S}}pt; font-style: italic; color: #222; }
+.card { margin: 0 0 3pt; break-inside: avoid; }
+.card .cname { font-weight: 700; text-transform: uppercase; }
+.notes { border: 0.6pt dashed #000; padding: 2pt; margin-top: 3pt; break-inside: avoid; white-space: pre-wrap; }
+footer { margin-top: 3pt; font-size: {{FONT_S}}pt; color: #333; break-inside: avoid; }

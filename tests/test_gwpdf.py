@@ -1,0 +1,97 @@
+import io
+import shutil
+import tomllib
+
+import pytest
+
+from aoscs.gwpdf import extract_columns, find_section, ingest, order_blocks, parse_profiles, points_warnings, source_text
+from aoscs.model import ListSpec, UnitEntry
+from tests.conftest import FIXTURES, make_pdf
+
+FX_PROFILES = FIXTURES / "pdftext/profiles-sample.txt"
+needs_poppler = pytest.mark.skipif(shutil.which("pdftotext") is None, reason="poppler not installed")
+
+
+def test_parse_profiles_handles_split_letters_and_wrapped_names():
+    pts = parse_profiles(FX_PROFILES.read_text(), "Testfaction")
+    assert pts == {
+        "Alpha Test Hero": 660,
+        "Plain Test Unit": 260,
+        "The Test Lady": 260,
+        "Kest Hunters with Test Bows": 170,
+        "Test Hunters with Test Scythes": 200,
+        "Scourge of Testing Test Ancient": 260,
+    }
+
+
+def _spec(app, units):
+    return ListSpec(name="L", points=0, limit=2000, faction="Testfaction", formation=None, ghb=None, drops=None,
+                    spell_lore=None, prayer_lore=None, manifestation_lore=None, tactic_cards=[], units=units,
+                    ror=[], faction_terrain=[], app=app, app_version="", unparsed=[])
+
+
+def _unit(name, pts, reinforced=False, enh=()):
+    return UnitEntry(name, pts, "R", reinforced=reinforced, enhancements=list(enh))
+
+
+def test_points_warnings_gw_includes_enhancements_sigdex_does_not():
+    prof = {"Test Hunters with Test Scythes": 200}
+    gw = _spec("gw", [_unit("Test Hunters with Test Scythes", 410, True, [("Test Aspect", 10)])])
+    sd = _spec("sigdex", [_unit("Hunters Data Name", 400, True, [("Test Aspect", 10)])])
+    assert points_warnings(gw, prof, {}) == []
+    assert points_warnings(sd, prof, {"test hunters with test scythes": "Hunters Data Name"}) == []
+    bad = _spec("gw", [_unit("Test Hunters with Test Scythes", 390, True)])
+    assert points_warnings(bad, prof, {}) == ["Test Hunters with Test Scythes: export 390 vs Battle Profiles 400 (2×200)"]
+    missing = _spec("gw", [_unit("Nobody", 100)])
+    assert points_warnings(missing, prof, {}) == ["Nobody: no Battle Profiles entry"]
+
+
+def test_find_section():
+    text = "BATTLETOME: OTHERFACTION\nx\nBATTLETOME: TESTFACTION\nmine\nBATTLETOME: THIRD\ny"
+    assert find_section(text, "Testfaction", ["Otherfaction", "Testfaction", "Third"]).strip().endswith("mine")
+    assert find_section("T E S T F A C T I O N\nmine", "Testfaction", ["Testfaction"]).strip().endswith("mine")
+    assert find_section("no header here", "Testfaction", ["Testfaction"]) == ""
+
+
+def test_order_blocks_columns_bands_and_centered_headings():
+    W = 600
+    blocks = [  # (xMin, yMin, xMax, yMax, lines)
+        (200, 10, 400, 20, ["CENTERED HEADING"]),
+        (320, 30, 560, 40, ["right 1"]),
+        (40, 30, 280, 40, ["left 1"]),
+        (40, 50, 280, 60, ["left 2"]),
+        (320, 50, 560, 60, ["right 2"]),
+        (40, 80, 560, 90, ["full width"]),
+        (40, 100, 280, 110, ["left 3"]),
+        (320, 95, 560, 105, ["right 3"]),
+    ]
+    assert [b[4][0] for b in order_blocks(blocks, W)] == [
+        "CENTERED HEADING", "left 1", "left 2", "right 1", "right 2", "full width", "left 3", "right 3"]
+
+
+@needs_poppler
+def test_extract_columns_on_real_pdf(tmp_path):
+    items = [(200, 40, "CENTERED HEADING OVER BOTH")]
+    items += [(40, 80 + i * 14, f"leftline{i} lorem") for i in range(4)]
+    items += [(330, 80 + i * 14, f"rightline{i} ipsum") for i in range(4)]
+    pdf = tmp_path / "t.pdf"
+    pdf.write_bytes(make_pdf(items))
+    text = extract_columns(pdf)
+    order = [l.split()[0] for l in text.splitlines() if l.strip()]
+    assert order[0] == "CENTERED"
+    assert order[1:] == [f"leftline{i}" for i in range(4)] + [f"rightline{i}" for i in range(4)]
+
+
+@needs_poppler
+def test_ingest_idempotent(tmp_path, tiny_pdf_bytes):
+    def op(*a, **k):
+        return io.BytesIO(tiny_pdf_bytes)
+    sp = tmp_path / "sources.toml"
+    s1 = ingest("https://x/a.pdf", "tactic", None, tmp_path, sp, opener=op)
+    s2 = ingest("https://x/a.pdf", "tactic", None, tmp_path, sp, opener=op)
+    assert s1.id == s2.id and len(s1.id) == 8
+    assert sp.read_text().count("[[source]]") == 1
+    data = tomllib.loads(sp.read_text())
+    assert data["source"][0]["type"] == "tactic" and data["source"][0]["url"] == "https://x/a.pdf"
+    assert s1.title == "a"  # no PDF title -> URL file name
+    assert "hello" in source_text(s1.id, tmp_path)
