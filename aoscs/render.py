@@ -54,20 +54,20 @@ def _warscroll(item) -> str:
         size.append(f"{entry.points} pts" + (" (regiment)" if regiment else ""))
     if count > 1:
         size.append(f"×{count}")
-    stats = [("M", w.move), ("H", w.health), ("Sv", w.save)]
-    stats.append(("Banish", w.banishment) if w.kind == "manifestation" else ("Ctrl", w.control))
+    stats = [("Move", w.move), ("Health", w.health), ("Save", w.save)]
+    stats.append(("Banishment", w.banishment) if w.kind == "manifestation" else ("Control", w.control))
     if w.ward:
         stats.append(("Ward", w.ward))
-    out = [f'<div class="warscroll"><span class="wname">{fmt(w.name)}</span>'
-           f'<span class="size">{fmt(" · ".join(size))}</span>',
+    out = [f'<div class="warscroll"><div class="whead"><span class="wname">{fmt(w.name)}</span>'
+           f'<span class="size">{fmt(" · ".join(size))}</span></div>',
            '<div class="stats">' + "".join(f"<span><b>{k}</b>{fmt(v)}</span>" for k, v in stats if v) + "</div>"]
     if w.weapons:
         rows = "".join(
             f"<tr><td>{fmt(x.name)}</td><td>{fmt(x.rng or '-')}</td><td>{fmt(x.atk)}</td><td>{fmt(x.hit)}</td>"
             f"<td>{fmt(x.wnd)}</td><td>{fmt(x.rnd)}</td><td>{fmt(x.dmg)}</td>"
             f"<td class=\"wab\">{fmt('' if x.abilities in ('-', '') else x.abilities)}</td></tr>"
-            for x in w.weapons)
-        out.append('<table class="weapons"><tr><th>Weapon</th><th>Rng</th><th>A</th><th>Hit</th><th>Wnd</th>'
+            for x in sorted(w.weapons, key=lambda x: x.kind != "ranged"))  # ranged first, as GW prints them
+        out.append('<table class="weapons"><tr><th>Weapon</th><th>Rng</th><th>Atk</th><th>Hit</th><th>Wnd</th>'
                    f"<th>Rnd</th><th>Dmg</th><th class=\"wab\">Ability</th></tr>{rows}</table>")
     for a in w.abilities:
         if a.timing.passive:

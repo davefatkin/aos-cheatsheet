@@ -130,3 +130,22 @@ def test_subheadings_keep_descenders_inside():
     css = render_html(sheet(), 2, 7).split("<style>", 1)[1].split("</style>", 1)[0]
     h3 = css.split("h3 {", 1)[1].split("}", 1)[0]
     assert "text-box: trim-both cap text" in h3  # trim to the descender, not the baseline
+
+
+def test_warscroll_uses_gw_labels():
+    melee = Weapon("Lorem Blade", "melee", "", "3", "3+", "3+", "1", "2", "")
+    ranged = Weapon("Lorem Bow", "ranged", '18"', "2", "4+", "3+", "1", "1", "")
+    unit = ArmyUnit(UnitEntry("Test Unit", 100, "R"), ws(weapons=[melee, ranged], ward="6+"))
+    manif = ws(name="Test Hive", kind="manifestation", control=None, banishment="8+")
+    html = render_html(sheet(warscrolls=[unit, manif]), 2, 7)
+    for label in ("<b>Move</b>", "<b>Health</b>", "<b>Save</b>", "<b>Control</b>", "<b>Ward</b>", "<b>Banishment</b>"):
+        assert label in html, label
+    for short in ("<b>M</b>", "<b>H</b>", "<b>Sv</b>", "<b>Ctrl</b>", "<b>Banish</b>", "<th>A</th>"):
+        assert short not in html, short
+    assert "<th>Weapon</th><th>Rng</th><th>Atk</th><th>Hit</th><th>Wnd</th><th>Rnd</th><th>Dmg</th>" in html
+    assert html.index("Lorem Bow") < html.index("Lorem Blade")   # ranged first, as on GW warscrolls
+
+
+def test_stat_line_wraps_instead_of_overflowing():
+    css = render_html(sheet(), 3, 6).split("<style>", 1)[1].split("</style>", 1)[0]
+    assert "flex-wrap: wrap" in css.split(".stats {", 1)[1].split("}", 1)[0]
