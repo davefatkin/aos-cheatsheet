@@ -280,10 +280,15 @@ def source_text(sid: str, cache: Path) -> str:
     return p.read_text()
 
 
-def latest_profiles(sources: list[Source], cache: Path, faction: str) -> tuple[Source, dict[str, int]] | None:
+def current_profiles(sources: list[Source]) -> Source | None:
+    """The battle profiles PDF the points check uses: the most recently ingested one."""
     profs = [s for s in sources if s.type == "profiles"]
-    if not profs:
+    return sorted(profs, key=lambda s: s.fetched)[-1] if profs else None
+
+
+def latest_profiles(sources: list[Source], cache: Path, faction: str) -> tuple[Source, dict[str, int]] | None:
+    src = current_profiles(sources)
+    if src is None:
         return None
-    src = sorted(profs, key=lambda s: s.fetched)[-1]
     layout = (pdf_dir(cache) / f"{src.id}.layout.txt").read_text()
     return src, parse_profiles(layout, faction)

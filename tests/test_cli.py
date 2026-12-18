@@ -252,3 +252,83 @@ def test_no_warscrolls_help_mentions_passives(capsys):
     with pytest.raises(SystemExit):
         cli.main(["build", "--help"])
     assert "passive" in capsys.readouterr().out
+
+
+# --- several PDFs -------------------------------------------------------------
+
+def _fake_ingest(calls, fail=()):
+    from aoscs.gwpdf import Source
+
+    def ingest(url, type, faction, cache, sources_path, known_factions=None):
+        if url in fail:
+            raise urllib.error.URLError("offline")
+        calls.append((type, url, faction))
+        return Source(id=f"id{len(calls)}", url=url, type=type, faction=faction or "", title=url.rsplit("/", 1)[-1],
+                      sha256="x", fetched="2026-12-18")
+    return ingest
+
+
+def test_ingest_from_a_list_file(env, monkeypatch, capsys):
+    tmp, _, _ = env
+    calls = []
+    monkeypatch.setattr(cli, "ingest", _fake_ingest(calls))
+    f = tmp / "pdfs.txt"
+    f.write_text("# my PDFs\n\ncore      https://x/core.pdf\n"
+                 "errata    https://x/errata.pdf   Maggotkin of Nurgle\nprofiles  https://x/profiles.pdf\n")
+    assert cli.main(["ingest", "--from", str(f)]) == 0
+    assert calls == [("core", "https://x/core.pdf", None), ("errata", "https://x/errata.pdf", "Maggotkin of Nurgle"),
+                     ("profiles", "https://x/profiles.pdf", None)]
+    assert capsys.readouterr().out.count("source id:") == 3
+
+
+def test_ingest_list_file_rejects_a_bad_line(env, monkeypatch, capsys):
+    tmp, _, _ = env
+    monkeypatch.setattr(cli, "ingest", _fake_ingest([]))
+    f = tmp / "pdfs.txt"
+    f.write_text("core https://x/core.pdf\nbattlescroll https://x/b.pdf\n")
+    assert cli.main(["ingest", "--from", str(f)]) == 2
+    assert "line 2" in capsys.readouterr().out
+
+
+def test_ingest_list_file_keeps_going_after_a_failed_download(env, monkeypatch, capsys):
+    tmp, _, _ = env
+    calls = []
+    monkeypatch.setattr(cli, "ingest", _fake_ingest(calls, fail={"https://x/bad.pdf"}))
+    f = tmp / "pdfs.txt"
+    f.write_text("core https://x/bad.pdf\ntactic https://x/card.pdf\n")
+    assert cli.main(["ingest", "--from", str(f)]) == 4
+    assert calls == [("tactic", "https://x/card.pdf", None)]
+    assert "could not download https://x/bad.pdf" in capsys.readouterr().out
+
+
+def test_ingest_needs_a_url_and_type_or_a_list_file(env):
+    with pytest.raises(SystemExit) as e:
+        cli.main(["ingest", "https://x/a.pdf"])          # no --type
+    assert e.value.code == 2
+
+
+def test_sources_lists_ids_usage_and_which_profiles_count(env, capsys):
+    tmp, local, _ = env
+    (local / "sources.toml").write_text(
+        '[[source]]\nid = "old11111"\nurl = "u1"\ntype = "profiles"\nfaction = ""\ntitle = "profiles-november"\nsha256 = "a"\nfetched = "2026-11-02"\n\n'
+        '[[source]]\nid = "err22222"\nurl = "u2"\ntype = "errata"\nfaction = "Testfaction"\ntitle = "rules-updates"\nsha256 = "b"\nfetched = "2026-12-10"\n\n'
+        '[[source]]\nid = "new33333"\nurl = "u3"\ntype = "profiles"\nfaction = ""\ntitle = "profiles-december"\nsha256 = "c"\nfetched = "2026-12-12"\n')
+    (local / "overrides.toml").write_text(
+        '[[override]]\ntarget = "unit:A"\nability = "B"\naction = "remove"\nsource = "err22222"\n\n'
+        '[[override]]\ntarget = "unit:C"\nability = "D"\naction = "remove"\nsource = "err22222"\n')
+    assert cli.main(["sources"]) == 0
+    out = capsys.readouterr().out
+    lines = {l.split()[0]: l for l in out.splitlines() if l[:8] in ("old11111", "err22222", "new33333")}
+    assert "2 overrides" in lines["err22222"]
+    assert "points check" in lines["new33333"] and "replaced by new33333" in lines["old11111"]
+
+
+def test_sources_counts_core_rules_and_names_untitled_pdfs(env, capsys):
+    tmp, local, _ = env
+    (local / "sources.toml").write_text(
+        '[[source]]\nid = "core1234"\nurl = "https://x/eng_core_rules.pdf"\ntype = "core"\nfaction = ""\n'
+        'title = "core1234"\nsha256 = "a"\nfetched = "2026-12-18"\n')
+    (local / "core-rules.md").write_text("### LOREM\nTiming: Any Hero Phase\nEffect: Lorem.\nSource: core1234 p1\n")
+    assert cli.main(["sources"]) == 0
+    line = next(l for l in capsys.readouterr().out.splitlines() if l.startswith("core1234"))
+    assert "1 core rule" in line and "override" not in line and "eng_core_rules" in line

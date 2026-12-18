@@ -47,6 +47,41 @@ With Docker these files are in `.cache/gwpdf/` inside your folder. Ingesting als
 
 For `profiles` there's nothing more to do: the next build compares your points with it and warns about any that differ.
 
+### Several PDFs at once
+
+Most lists need a handful of PDFs: the core rules, the latest battle profiles and rules update, your faction pack, and maybe a tactic card. Rather than ingesting them one by one, list them in a file, one per line:
+
+```
+# TYPE      URL                                                     FACTION
+core        https://assets.warhammer-community.com/...core-rules.pdf
+profiles    https://assets.warhammer-community.com/...profiles.pdf
+errata      https://assets.warhammer-community.com/...updates.pdf      Sylvaneth
+faction     https://assets.warhammer-community.com/...sylvaneth.pdf    Sylvaneth
+tactic      https://assets.warhammer-community.com/...card.pdf
+```
+
+and ingest the lot:
+
+```sh
+python -m aoscs ingest --from local/pdfs.txt
+```
+
+The faction is optional and can have spaces (`Maggotkin of Nurgle`). Lines starting with `#` are skipped. Running it again is safe: a PDF you already have keeps its id. If one download fails, the others still go ahead.
+
+To see what you've ingested:
+
+```sh
+python -m aoscs sources
+```
+
+```
+9813c46e  profiles  2026-12-18  Sylvaneth   battle_profiles_december_2026   (used by the points check)
+00ad4a5d  errata    2026-12-18  Sylvaneth   rules_updates_december_2026     (2 overrides)
+be0b9d4f  core      2026-12-18  -           core_rules                      (10 core rules)
+```
+
+That's where to look up a source id when you write an override.
+
 ## 3. Find what changed
 
 Build your sheet as it is now and read it next to the extracted text. For each item in the PDF that your list uses, check whether the sheet already says the same thing. aos-data often already has it, and then there's nothing to do.
@@ -157,6 +192,17 @@ Source: <core source id> p31
 
 These are checked the same way as overrides. Leave them out of a single build with `--no-core`, or all builds with `core = false` in `config.toml`.
 
-## 7. When aos-data catches up
+## 7. When GW replaces a PDF
+
+New battle profiles and rules updates replace the old ones. When one comes out:
+
+1. Change that line in your PDF list (or ingest the new URL) and run `ingest --from` again.
+2. Run `python -m aoscs sources`. The points check always uses the most recently ingested battle profiles; the older one shows as replaced.
+3. Read the new PDF's text for your army. For each override that cites the old PDF, change its `source` to the new id if the wording is the same, update the text if it changed, or delete it if the new PDF dropped it.
+4. Run `check-overrides`.
+
+Every override names its own PDF, so it doesn't matter what order you ingested them in. If two overrides change the same thing, the one further down `overrides.toml` wins.
+
+## 8. When aos-data catches up
 
 Every build tells you about overrides that now say exactly what aos-data says ("matches data; delete it"). Delete those. If you want the newest data before the weekly refresh, build with `--refresh`.

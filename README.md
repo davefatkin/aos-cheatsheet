@@ -104,7 +104,7 @@ When GW publishes new rules, you can bring their free PDFs in before aos-data ca
 python -m aoscs ingest URL --type faction --faction Sylvaneth
 ```
 
-Types are `core`, `profiles`, `errata`, `faction`, `tactic`, and `universal`. Battle profiles are used straight away to check your points. For everything else, you copy what changed from the extracted text into `local/overrides.toml`, and `python -m aoscs check-overrides` makes sure it matches the PDF word for word. The universal commands go in `local/core-rules.md` the same way.
+Types are `core`, `profiles`, `errata`, `faction`, `tactic`, and `universal`. Keep several in a list file and ingest them together with `ingest --from FILE`; `python -m aoscs sources` shows what you have and each one's id. Battle profiles are used straight away to check your points. For everything else, you copy what changed from the extracted text into `local/overrides.toml`, and `python -m aoscs check-overrides` makes sure it matches the PDF word for word. The universal commands go in `local/core-rules.md` the same way.
 
 [docs/gw-updates.md](docs/gw-updates.md) walks through it step by step: finding the PDFs, what each type is for, writing overrides, the core rules file, and cleaning up once aos-data catches up.
 
