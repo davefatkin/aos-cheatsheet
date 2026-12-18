@@ -187,3 +187,11 @@ def test_config_core_false_silences_missing_core_warning(env, capsys):
     (local / "config.toml").write_text("core = false\n")
     cli.main(["build", str(_list(tmp)), "--out", str(tmp / "out")])
     assert "core rules are left off" not in capsys.readouterr().out
+
+
+def test_long_list_names_make_short_file_names():
+    long = "The Everqueen's Wrath of the Deepwood Glades Marching Forth to Reclaim Ghyran From Every Last Servant"
+    slug = cli._slug(long)
+    assert len(slug) <= 60 and slug.startswith("the-everqueen-s-wrath") and not slug.endswith("-")
+    assert len(cli._slug("Lorem" + "ipsum" * 25)) <= 60
+    assert cli._slug("Swordfish II") == "swordfish-ii"
