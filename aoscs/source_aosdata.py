@@ -116,8 +116,12 @@ def _ability(profile: ET.Element, label: str) -> Ability:
     )
 
 
+# ids defined in the game system file: links into it are core keyword rules (Champion, Musician, Fly...)
+_CORE_IDS: set[str] = set()
+
+
 def _profiles(el: ET.Element, index: dict[str, ET.Element] | None = None, depth: int = 0) -> list[ET.Element]:
-    """Profiles inside el, plus those of shared entries it links to (Champion, Musician, Fly...)."""
+    """Profiles inside el, plus those of shared entries it links to."""
     out = [p for p in el.iter() if _ns(p.tag) == "profile"]
     if index is None or depth > 2:
         return out
@@ -140,6 +144,8 @@ def _abilities(el: ET.Element, label: str, index: dict[str, ET.Element] | None =
     for p in _profiles(el, index):
         if (p.get("typeName") or "").startswith("Ability"):
             a = _ability(p, label)
+            if p.get("id") in _CORE_IDS:
+                a.origin = "core"  # shown only when core rules are on
             key = (a.name, canon(a.effect))
             if key not in seen:
                 seen.add(key)
@@ -216,6 +222,10 @@ def load_catalog(data_dir: Path, faction: str, army_of_renown: str | None = None
         for e in r.iter():
             if e.get("id"):
                 index.setdefault(e.get("id"), e)
+    _CORE_IDS.clear()
+    for fname, r in roots.items():
+        if fname.endswith(".gst"):
+            _CORE_IDS.update(e.get("id") for e in r.iter() if e.get("id"))
 
     # every unit in every library/system file, for RoR and universal manifestations
     all_units: dict[str, list[Warscroll]] = {}

@@ -83,6 +83,7 @@
       </categoryLinks>
       <entryLinks>
         <entryLink id="hl1" name="Champion" targetId="shared-champ" type="selectionEntry"/>
+        <entryLink id="hl3" name="Lorem Chamber" targetId="lib-chamber" type="selectionEntry"/>
         <entryLink id="hl2" name="General" targetId="shared-general" type="selectionEntry"/>
       </entryLinks>
       <profiles>
@@ -191,6 +192,16 @@
             <characteristic name="Health">8</characteristic>
             <characteristic name="Save">4+</characteristic>
             <characteristic name="Control">-</characteristic>
+          </characteristics>
+        </profile>
+      </profiles>
+    </selectionEntry>
+    <selectionEntry id="lib-chamber" name="Lorem Chamber" type="upgrade">
+      <profiles>
+        <profile id="lc1" name="Lorem Chamber" typeName="Ability (Activated)">
+          <characteristics>
+            <characteristic name="Timing">Your Hero Phase</characteristic>
+            <characteristic name="Effect">Lorem chamber effect.</characteristic>
           </characteristics>
         </profile>
       </profiles>

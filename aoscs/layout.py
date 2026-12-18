@@ -1,6 +1,7 @@
 """Arrange a resolved Army into sheet sections: by phase, split your turn / enemy turn."""
 from __future__ import annotations
 
+import copy
 import re
 from dataclasses import dataclass
 
@@ -71,6 +72,13 @@ def _badge(a: Ability) -> str | None:
 
 def _sides(side: str | None) -> list[str]:
     return [EITHER] if side in (None, "any") else [YOUR] if side == "your" else [ENEMY]
+
+
+def _without_core(item):
+    item = copy.deepcopy(item)
+    ws = getattr(item, "warscroll", item)
+    ws.abilities = [a for a in ws.abilities if a.origin != "core"]
+    return item
 
 
 def build_sheet(army: Army, core: list[Ability], opts: Options, footer: str) -> Sheet:
@@ -181,6 +189,8 @@ def build_sheet(army: Army, core: list[Ability], opts: Options, footer: str) -> 
         "app": {"gw": "GW app", "sigdex": "Sigdex"}.get(spec.app, spec.app) + (f" {spec.app_version}" if spec.app_version else ""),
     }
     warscrolls = ([*army.units, *army.manifestations, *army.terrain] if opts.warscrolls else [])
+    if not opts.core:  # core keyword rules (Champion, Musician...) go with the core rules
+        warscrolls = [_without_core(w) for w in warscrolls]
     return Sheet(header=header, sections=sections, warscrolls=warscrolls,
                  tactic_cards=list(army.tactic_cards) if opts.tactics else [], notes=opts.notes,
                  footer=footer, warnings=warnings)

@@ -86,10 +86,10 @@ def test_fetch_falls_back_to_cache_and_errors_clearly(tmp_path):
 
 # --- final review fixes -------------------------------------------------------
 
-def test_linked_shared_abilities_followed(fx_data):
-    c = load_catalog(fx_data, "Testfaction")
-    champ = [a for a in c.units["Test Hunters with Test Scythes"].abilities if a.name == "Champion"]
-    assert [a.effect for a in champ] == ["Lorem champion one.", "Lorem champion two."]
+def test_linked_abilities_followed_and_core_keyword_rules_marked(fx_data):
+    abil = {a.name: a for a in load_catalog(fx_data, "Testfaction").units["Test Hunters with Test Scythes"].abilities}
+    assert abil["Lorem Chamber"].origin == "data"   # shared rule from a faction library
+    assert abil["Champion"].origin == "core"        # keyword rule from the game system
 
 
 def test_model_count_sums_model_types(fx_data):

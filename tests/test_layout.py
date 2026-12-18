@@ -146,3 +146,11 @@ def test_ror_abilities_on_sheet(cat):
     sh = build_sheet(army, [], Options(), "")
     e = next(e for e in block(sec(sh, "hero"), "Your turn").entries if e.ability.name == "Lorem RoR Rule")
     assert e.label == "TEST SLAYER ROR"
+
+
+def test_core_keyword_rules_follow_the_core_setting(army):
+    def passives(sh):
+        return {a.name for w in sh.warscrolls for a in getattr(w, "warscroll", w).abilities}
+    assert "Champion" in passives(build_sheet(army, [], Options(core=True), ""))
+    assert "Champion" not in passives(build_sheet(army, [], Options(core=False), ""))
+    assert "Test Passive" in passives(build_sheet(army, [], Options(core=False), ""))
