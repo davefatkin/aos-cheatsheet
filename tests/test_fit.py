@@ -111,8 +111,8 @@ def test_inline_labels_and_badges_keep_an_even_line_pitch(tmp_path):
     sizes = Counter()
     rows = set()
     for size, body in re.findall(r'<font name="[^"]*" size="([\d.]+)">(.*?)</font>', xml, re.S):
-        for x, y in re.findall(r'<char quad="[^"]*" x="([\d.]+)" y="([\d.]+)"', body):
-            if float(x) < 290:
+        for x, y, c in re.findall(r'<char quad="[^"]*" x="([\d.]+)" y="([\d.]+)"[^>]*c="([^"]*)"', body):
+            if float(x) < 290 and c.strip():   # spaces next to a badge can sit off the line; nothing prints
                 sizes[round(float(size), 1)] += 1
                 rows.add((round(float(y), 2), round(float(size), 1)))
     body_size = sizes.most_common(1)[0][0]
