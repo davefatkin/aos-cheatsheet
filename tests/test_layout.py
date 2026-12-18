@@ -48,12 +48,12 @@ def core_ability():
     return Ability(name="Lorem Core", label="Core · 1 CP", timing=parse_timing("Any Combat Phase"), origin="core")
 
 
-def test_any_side_listed_once_under_either_turn(sheet):
+def test_any_side_listed_once_under_any_turn(sheet):
     combat = sec(sheet, "combat")
-    assert "Any Combat Ability" in names(combat, "Either turn")
+    assert "Any Combat Ability" in names(combat, "Any turn")
     assert "Any Combat Ability" not in names(combat, "Your turn") | names(combat, "Enemy turn")
-    assert "Test Command" in names(combat, "Enemy turn") and "Test Command" not in names(combat, "Either turn")
-    assert [b.title for b in combat.blocks] == ["Either turn", "Enemy turn"]
+    assert "Test Command" in names(combat, "Enemy turn") and "Test Command" not in names(combat, "Any turn")
+    assert [b.title for b in combat.blocks] == ["Any turn", "Enemy turn"]
 
 
 def test_reaction_filed_beside_referenced_ability(sheet):
@@ -83,7 +83,7 @@ def test_identical_abilities_merged(cat):
     cat.units[twin.name] = twin
     army = resolve(spec(units=["Test Hunters with Test Scythes", "Test Hunters with Test Swords"]), cat, {})
     sh = build_sheet(army, [], Options(), "")
-    entries = [e for b in sec(sh, "combat").blocks if b.title == "Either turn" for e in b.entries
+    entries = [e for b in sec(sh, "combat").blocks if b.title == "Any turn" for e in b.entries
                if e.ability.name == "Shared Thicket"]
     assert len(entries) == 1
     assert entries[0].label == "TEST HUNTERS WITH (TEST SCYTHES / TEST SWORDS)" or \
@@ -104,7 +104,7 @@ def test_toggles(army):
     assert not any(e.label.startswith("Core") for s in sh.sections for b in s.blocks for e in b.entries)
     assert sh.tactic_cards == [] and sh.warscrolls == []
     sh2 = build_sheet(army, [core_ability()], Options(), "")
-    assert "Lorem Core" in names(sec(sh2, "combat"), "Either turn")
+    assert "Lorem Core" in names(sec(sh2, "combat"), "Any turn")
     assert [c.name for c in sh2.tactic_cards] == ["Test Card"]
 
 
@@ -119,9 +119,9 @@ def test_spell_badge_and_casters(sheet):
 def test_frequency_badge_and_extra_phases(army):
     army.enhancements[0][2][0].extra_phases = ["combat:any"]
     sh = build_sheet(army, [], Options(), "")
-    assert "Test Reacting Aspect" in names(sec(sh, "combat"), "Either turn")
-    hero_either = block(sec(sh, "hero"), "Either turn").entries
-    form = next(e for e in hero_either if e.ability.name == "Test Formation Ability")
+    assert "Test Reacting Aspect" in names(sec(sh, "combat"), "Any turn")
+    hero_any = block(sec(sh, "hero"), "Any turn").entries
+    form = next(e for e in hero_any if e.ability.name == "Test Formation Ability")
     assert form.badge == "1/turn (army)"
 
 
