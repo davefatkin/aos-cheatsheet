@@ -127,3 +127,38 @@ def test_regiments_recorded_per_unit_including_duplicates(cat):
     s.units[1].regiment = "Regiment 2"
     au = resolve(s, cat, {}).units[0]
     assert au.count == 2 and au.regiments == ["General's Regiment", "Regiment 2"] and au.entry.general
+
+
+def test_name_variants_from_real_exports(cat):
+    army = resolve(spec(units=["Scourge of Testing: Test Hunters with Test Scythes", "Test Hero with Lorem Loadout"]), cat, {})
+    assert [u.warscroll.data_name for u in army.units] == ["Test Hunters with Test Scythes (Scourge of Testing)", "Test Hero"]
+
+
+def test_short_name_before_comma(cat):
+    import copy
+    cat.units["Lorem Pust, the Prince of Ipsum"] = copy.deepcopy(cat.units["Test Hero"])
+    cat.units["Lorem Pust, the Prince of Ipsum"].id = "pust"
+    cat.units["Lorem Pust, the Prince of Ipsum"].name = "Lorem Pust, the Prince of Ipsum"
+    army = resolve(spec(units=["Lorem Pust"]), cat, {})
+    assert army.units[0].warscroll.data_name == "Lorem Pust, the Prince of Ipsum"
+
+
+def test_unit_option_bullet_is_not_an_enhancement(cat):
+    army = resolve(spec(units=["Test Hero"], enh={"Test Hero": ["Test Staff"]}), cat, {})   # a wargear option
+    assert army.enhancements == []
+
+
+def test_army_of_renown_lore_naming_and_the_prefixed_manifestations(cat):
+    cat.lores["Spell Lore: Test Host"] = cat.lores["Lore of Tests"]
+    army = resolve(spec(units=["Test Hero"], spell_lore="Test Host Spell Lore"), cat, {})
+    assert [a.name for a in army.spells][:1] == ["Test Bolt"]
+    import copy
+    hive = copy.deepcopy(cat.units["Test Hive"]); hive.name, hive.id = "The Test Hive", "the-hive"
+    cat.units.pop("Test Hive"); cat.all_units.pop("Test Hive"); cat.all_units["The Test Hive"] = [hive]
+    army = resolve(spec(units=["Test Hero"]), cat, {})
+    assert [m.name for m in army.manifestations] == ["The Test Hive"] and not army.warnings
+
+
+def test_scourge_prefix_with_an_alias(cat):
+    army = resolve(spec(units=["Scourge of Testing: Hunters Alias"]), cat, {"hunters alias": "Test Hunters with Test Scythes"})
+    assert army.units[0].warscroll.data_name == "Test Hunters with Test Scythes (Scourge of Testing)"

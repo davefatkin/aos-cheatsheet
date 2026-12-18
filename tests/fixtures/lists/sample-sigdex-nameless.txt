@@ -1,0 +1,15 @@
+ 1970/2000 pts
+
+Testfaction
+Test Formation
+General's Handbook 2026-27
+Drops: 2
+Battle Tactic Cards: Test Card / Other Card
+
+General's Regiment
+Test Hero (200)
+• General
+
+```
+Created with Sigdex: sigdex.io
+App Version: 26.1.1

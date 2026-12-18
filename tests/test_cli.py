@@ -8,6 +8,8 @@ import pytest
 import aoscs.cli as cli
 from aoscs.fit import FitResult
 
+FX_LISTS = Path(__file__).parent / "fixtures" / "lists"
+
 LIST = """Test List 500/2000 pts
 
 Testfaction
@@ -104,9 +106,12 @@ def test_data_unavailable_exit_4(env, monkeypatch):
 def test_catalog_error_exit_5_and_unparsed_warned_on_every_path(env, capsys):
     tmp, _, _ = env
     p = tmp / "bad.txt"
-    p.write_text("Here's my list:\n" + LIST.format(unit="Test Hero"))
+    p.write_text(LIST.format(unit="Test Hero").replace("Testfaction", "Nofaction"))
     assert cli.main(["build", str(p), "--out", str(tmp / "out")]) == 5
     assert "no catalog for faction" in capsys.readouterr().out
+    p.write_text("Here's my list:\n" + LIST.format(unit="Test Hero"))   # stray chatter is warned, not fatal
+    assert cli.main(["build", str(p), "--out", str(tmp / "out")]) == 0
+    assert "unrecognized export line: Here's my list:" in capsys.readouterr().out
     p.write_text(LIST.format(unit="Nonsense Unit").replace("Test Formation\n", "Test Formation\nMystery Line\n"))
     assert cli.main(["build", str(p), "--out", str(tmp / "out")]) == 6
     out = capsys.readouterr().out
@@ -204,3 +209,18 @@ def test_footer_is_short():
     f = cli._footer(cat, src)
     assert f.startswith("aos-data main @abcdef1 (2026-12-14) · 6 GW PDFs") and "a-very-long" not in f
     assert len(f) < 90
+
+
+def test_build_reads_old_app_and_army_of_renown_exports(env, fx_data):
+    tmp, _, calls = env
+    for name in ("sample-gwapp-old.txt", "sample-gwapp-aor.txt"):
+        src = FX_LISTS / name
+        assert cli.main(["build", str(src), "--out", str(tmp / "out")]) == 0, name
+    assert "Test Hero" in calls[-1]
+
+
+def test_build_recognises_army_of_renown_in_the_formation_slot(env):
+    tmp, _, _ = env
+    p = tmp / "aor.txt"
+    p.write_text((FX_LISTS / "sample-sigdex-nameless.txt").read_text().replace("Test Formation\n", "Test Host\n"))
+    assert cli.main(["build", str(p), "--out", str(tmp / "out")]) == 0

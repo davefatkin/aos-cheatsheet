@@ -25,6 +25,7 @@ CASES = [
     ("Once Per battle, Enemy Hero Phase", ("hero",), "enemy", "Once Per Battle"),
     ("Once Per Battle Round, Start of Battle Round", ("start_round",), "any", "Once Per Battle Round"),
     ("Once Per\u00a0 Battle, Any Hero Phase", ("hero",), "any", "Once Per Battle"),
+    ("Once Per Turn (Army) Your Movement Phase", ("movement",), "your", "Once Per Turn (Army)"),
 ]
 
 

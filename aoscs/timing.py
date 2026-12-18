@@ -8,7 +8,7 @@ PHASES = ("deployment", "start_round", "start_turn", "hero", "movement",
           "shooting", "charge", "combat", "end_turn")
 
 _SIDES = {"your": "your", "enemy": "enemy", "any": "any"}
-_FREQ = re.compile(r"^(Once Per (?:Turn|Battle Round|Battle)(?: \(Army\))?)[,.]\s*", re.I)
+_FREQ = re.compile(r"^(Once Per (?:Turn|Battle Round|Battle)(?: \(Army\))?)(?:[,.]\s*|\s+)", re.I)
 _PHASE = re.compile(r"^(Your|Enemy|Any) (Hero|Movement|Shooting|Charge|Combat) Phase$", re.I)
 _TURN_EDGE = re.compile(r"^(Start|End) of (Your|Enemy|Any) Turn$", re.I)
 _QUOTED = re.compile(r"[‘'\"“]([^’'\"”]+)[’'\"”] ability")

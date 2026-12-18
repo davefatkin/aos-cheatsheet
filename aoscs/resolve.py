@@ -38,7 +38,9 @@ def load_aliases(path: Path) -> dict[str, str]:
 
 
 _VARIANT = re.compile(r"\(scourge of [^)]*\)", re.I)
-_SCOURGE_PREFIX = re.compile(r"^(scourge of \w+) (.+)$", re.I)
+_SCOURGE_PREFIX = re.compile(r"^(scourge of \w+):? (.+)$", re.I)
+_TRAILING_PAREN = re.compile(r"\s*\([^)]*\)$")
+_LORE_SUFFIX = re.compile(r"^(.+) ((?:spell|prayer|manifestation) lore)$")
 
 
 class _Matcher:
@@ -53,12 +55,27 @@ class _Matcher:
         if q in self.by_norm and (not _VARIANT.search(q) or "scourge of" in q):
             return self.by_norm[q]
         if m := _SCOURGE_PREFIX.match(q):
-            reordered = f"{m.group(2)} ({m.group(1)})"
+            base = normalize(self.aliases.get(m.group(2), m.group(2)))   # alias the base name first
+            reordered = f"{base} ({m.group(1)})"
             if reordered in self.by_norm:
                 return self.by_norm[reordered]
         target = self.aliases.get(q)
         if target and normalize(target) in self.by_norm:
             return self.by_norm[normalize(target)]
+        # names apps write differently from the data, each only when it points at one name
+        short = [n for k, n in self.by_norm.items() if "," in k and k.split(",")[0] == q]
+        if len(short) == 1:                       # "Gelgus Pust" -> "Gelgus Pust, the Prince of Sores"
+            return short[0]
+        if " with " in q:                         # "Hunters of Huanchi with Dartpipes" -> "Hunters of Huanchi"
+            base = q.split(" with ")[0]
+            if base in self.by_norm and not any(k.startswith(base + " with ") for k in self.by_norm):
+                return self.by_norm[base]
+        if m := _LORE_SUFFIX.match(q):            # "Taar's Grand Forgehost Spell Lore" -> "Spell Lore: Taar's..."
+            flipped = f"{m.group(2)}: {m.group(1)}"
+            if flipped in self.by_norm:
+                return self.by_norm[flipped]
+        if _TRAILING_PAREN.search(q):             # "Benedictions of Sickness (Scourge of Aqshy)"
+            return self.find(_TRAILING_PAREN.sub("", query))
         return None
 
     def candidates(self, query: str) -> list[str]:
@@ -110,6 +127,8 @@ def resolve(spec: ListSpec, cat: Catalog, aliases: dict[str, str]) -> Army:
         if found:
             add_unit(entry, cat.units[found])
         for enh, _cost in entry.enhancements:
+            if found and enh_m.find(enh) is None and normalize(enh) in {normalize(o) for o in cat.units[found].options}:
+                continue  # a wargear or champion choice on the unit, not an enhancement
             e = need("enhancement", enh_m, enh)
             if e and e in cat.ambiguous:
                 unresolved.append(Unresolved("enhancement", enh, [
@@ -153,7 +172,8 @@ def resolve(spec: ListSpec, cat: Catalog, aliases: dict[str, str]) -> Army:
             bucket.append(replace(a))
             if lore_name == spec.manifestation_lore and a.name.lower().startswith("summon "):
                 mname = a.name[len("summon "):]
-                found = unit_m.find(mname) or any_unit_m.find(mname)
+                found = (unit_m.find(mname) or any_unit_m.find(mname)
+                         or any_unit_m.find("The " + mname))   # "Summon Burning Head" -> "The Burning Head"
                 if found:
                     src = cat.units.get(found) or cat.all_units[found][0]
                     manifestations.append(copy.deepcopy(src))
