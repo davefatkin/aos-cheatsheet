@@ -141,3 +141,11 @@ def test_older_war_nexus_tactic_cards_without_a_label():
     s = parse_export(raw, KNOWN)
     assert s.tactic_cards == ["Test Card", "Other Card"] and s.army_of_renown == "Test Host"
     assert s.formation is None and s.unparsed == []
+
+
+def test_hand_edited_lowercase_headings_and_dash_bullets():
+    raw = (FX / "sample-gwapp.txt").read_text().replace("General's Regiment", "General's regiment").replace(" • ", "- ")
+    s = parse_export(raw)
+    assert [u.name for u in s.units][:2] == ["Warsong Revenant", "Kurnoth Hunters with Greatscythes"]
+    assert s.units[0].regiment == "General's Regiment" and s.units[0].general
+    assert s.units[1].enhancements == [("Aspect of Heartwood", 10)] and s.unparsed == []

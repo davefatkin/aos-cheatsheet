@@ -13,7 +13,7 @@ _POINTS = re.compile(r"^(.*?)\s*(\d+)/(\d+) pts$")
 _UNIT = re.compile(r"^(.+?) \((\d+)\)$")
 _ENH_COST = re.compile(r"^(.+?)\s*(?:-\s*\((\d+)\)\s*Points|\((\d+)(?:\s*pts)?\))$")
 _WARGEAR = re.compile(r"^\d+\s*x?\s+(.+)$")
-_REGIMENT = re.compile(r"^(General's Regiment|Regiment \d+|Auxiliary Units|Auxiliary)$")
+_REGIMENT = re.compile(r"^(General's Regiment|Regiment \d+|Auxiliary Units|Auxiliary)$", re.I)
 _NAME_POINTS = re.compile(r"^(.*?)\s*\((\d+) points\)(?:\s*-\s*✦?\s*(.+))?$")   # New Recruit
 _KEYED_POINTS = re.compile(r"^Points:\s*(\d+)/(\d+) points$")                     # War Nexus
 _MODEL_COUNT = re.compile(r"^\d+x\s+")
@@ -74,12 +74,15 @@ def parse_export(text: str, known: dict[str, set[str]] | None = None) -> ListSpe
             section = "version"
             continue
         if m := _REGIMENT.match(line):
-            section, current_unit, current_ror = ("Auxiliary Units" if m.group(1) == "Auxiliary" else line), None, None
+            heading = m.group(1).lower()
+            section = ("Auxiliary Units" if heading.startswith("auxiliary") else
+                       "General's Regiment" if heading.startswith("general") else "Regiment " + heading.split()[-1])
+            current_unit = current_ror = None
             continue
-        if line == "Regiments of Renown":
+        if line.lower() == "regiments of renown":
             section, current_unit, current_ror = "ror", None, None
             continue
-        if line == "Faction Terrain":
+        if line.lower() == "faction terrain":
             section, current_unit, current_ror = "terrain", None, None
             continue
         if m := re.match(r"^Faction Terrain\s*:\s*(.+)$", line):
@@ -156,8 +159,13 @@ def parse_export(text: str, known: dict[str, set[str]] | None = None) -> ListSpe
             spec.faction_terrain.append(_strip_cost(line))
             continue
         # a regiment
-        if line.startswith(_BULLETS):
-            opt = line.lstrip("•*").strip()
+        if line.startswith("- Options:") and current_unit is not None:    # War Nexus wargear
+            for item in line.split(":", 1)[1].split(","):
+                if item.strip():
+                    current_unit.wargear.append(_MODEL_COUNT.sub("", item.strip()))
+            continue
+        if line.startswith(_BULLETS) or line.startswith("- "):
+            opt = line.lstrip("•*-").strip()
             if current_unit is None:
                 spec.unparsed.append(line)
             elif opt == "General":
@@ -171,11 +179,6 @@ def parse_export(text: str, known: dict[str, set[str]] | None = None) -> ListSpe
                 current_unit.enhancements.append((m.group(1).strip(), int(cost)))
             else:
                 current_unit.enhancements.append((opt, None))
-            continue
-        if line.startswith("- Options:") and current_unit is not None:    # War Nexus wargear
-            for item in line.split(":", 1)[1].split(","):
-                if item.strip():
-                    current_unit.wargear.append(_MODEL_COUNT.sub("", item.strip()))
             continue
         if m := _UNIT.match(line):
             name = _MODEL_COUNT.sub("", m.group(1))                       # War Nexus: "10x Saurus Guard"
