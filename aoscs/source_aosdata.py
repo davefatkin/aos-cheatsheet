@@ -17,6 +17,7 @@ from aoscs.overrides import canon
 from aoscs.timing import parse_timing
 
 REPO = "opengameproject/aos-data"
+TIMEOUT = 30  # seconds per network operation; a silently dropped connection shouldn't hang a build
 TARBALL = "https://codeload.github.com/" + REPO + "/tar.gz/{ref}"
 COMMIT_API = "https://api.github.com/repos/" + REPO + "/commits/{ref}"
 
@@ -37,7 +38,7 @@ class CatalogError(Exception):
 # --- fetch -------------------------------------------------------------------
 
 def _read(opener, url: str) -> bytes:
-    with opener(url, timeout=120) as r:
+    with opener(url, timeout=TIMEOUT) as r:
         return r.read()
 
 
@@ -68,18 +69,26 @@ def fetch(ref: str, cache_root: Path, max_age_days: int = 7, refresh: bool = Fal
             f"aos-data ref '{ref}' could not be downloaded ({e}) and there is no cache. "
             f"Check the ref name and network.") from e
 
+    # unpack in memory first, so a download cut off halfway can't wipe a good cache
+    files: dict[str, bytes] = {}
+    try:
+        with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tar:
+            for m in tar.getmembers():
+                parts = m.name.split("/")
+                if m.isfile() and len(parts) == 2 and parts[1].endswith((".cat", ".gst")):
+                    f = tar.extractfile(m)
+                    if f:
+                        files[parts[1]] = f.read()
+    except (tarfile.TarError, EOFError, OSError) as e:
+        if meta_path.exists():
+            warnings.warn(f"aos-data ref '{ref}' download was incomplete ({e}); using cache")
+            return dest
+        raise DataUnavailable(f"aos-data ref '{ref}' download was incomplete ({e}) and there is no cache.") from e
     dest.mkdir(parents=True, exist_ok=True)
-    for old in dest.glob("*.cat"):
+    for old in list(dest.glob("*.cat")) + list(dest.glob("*.gst")):
         old.unlink()
-    for old in dest.glob("*.gst"):
-        old.unlink()
-    with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tar:
-        for m in tar.getmembers():
-            parts = m.name.split("/")
-            if m.isfile() and len(parts) == 2 and parts[1].endswith((".cat", ".gst")):
-                f = tar.extractfile(m)
-                if f:
-                    (dest / parts[1]).write_bytes(f.read())
+    for name, data in files.items():
+        (dest / name).write_bytes(data)
     meta_path.write_text(json.dumps({"ref": ref, "sha": sha, "date": cdate,
                                      "fetched": date.today().isoformat()}))
     return dest
@@ -116,10 +125,6 @@ def _ability(profile: ET.Element, label: str) -> Ability:
     )
 
 
-# ids defined in the game system file: links into it are core keyword rules (Champion, Musician, Fly...)
-_CORE_IDS: set[str] = set()
-
-
 def _profiles(el: ET.Element, index: dict[str, ET.Element] | None = None, depth: int = 0) -> list[ET.Element]:
     """Profiles inside el, plus those of shared entries it links to."""
     out = [p for p in el.iter() if _ns(p.tag) == "profile"]
@@ -139,12 +144,15 @@ def _profiles(el: ET.Element, index: dict[str, ET.Element] | None = None, depth:
     return out
 
 
-def _abilities(el: ET.Element, label: str, index: dict[str, ET.Element] | None = None) -> list[Ability]:
+def _abilities(el: ET.Element, label: str, index: dict[str, ET.Element] | None = None,
+               core_ids: frozenset[str] = frozenset()) -> list[Ability]:
+    """Ability profiles of el. Profiles whose id is in core_ids (the game system file's core keyword
+    rules, such as Champion, Musician, and Fly) are marked as core."""
     out, seen = [], set()
     for p in _profiles(el, index):
         if (p.get("typeName") or "").startswith("Ability"):
             a = _ability(p, label)
-            if p.get("id") in _CORE_IDS:
+            if p.get("id") in core_ids:
                 a.origin = "core"  # shown only when core rules are on
             key = (a.name, canon(a.effect))
             if key not in seen:
@@ -153,7 +161,8 @@ def _abilities(el: ET.Element, label: str, index: dict[str, ET.Element] | None =
     return out
 
 
-def _warscroll(entry: ET.Element, index: dict[str, ET.Element] | None = None) -> Warscroll:
+def _warscroll(entry: ET.Element, index: dict[str, ET.Element] | None = None,
+               core_ids: frozenset[str] = frozenset()) -> Warscroll:
     name = entry.get("name", "").strip()
     cats = [c.get("name", "") for c in entry.iter() if _ns(c.tag) == "categoryLink"]
     upper = {c.upper() for c in cats}
@@ -187,7 +196,7 @@ def _warscroll(entry: ET.Element, index: dict[str, ET.Element] | None = None) ->
         id=entry.get("id", ""), name=name, kind=kind,
         move=stats.get("Move", ""), health=stats.get("Health", ""), save=stats.get("Save", ""),
         control=stats.get("Control"), ward=ward, banishment=stats.get("Banishment"),
-        keywords=cats, weapons=weapons, abilities=_abilities(entry, name, index),
+        keywords=cats, weapons=weapons, abilities=_abilities(entry, name, index, core_ids),
         options=sorted({e.get("name", "").strip() for e in entry.iter()
                         if _ns(e.tag) == "selectionEntry" and e.get("type") == "upgrade"}),
         models_min=models_min, cost=None)
@@ -224,17 +233,15 @@ def load_catalog(data_dir: Path, faction: str, army_of_renown: str | None = None
         for e in r.iter():
             if e.get("id"):
                 index.setdefault(e.get("id"), e)
-    _CORE_IDS.clear()
-    for fname, r in roots.items():
-        if fname.endswith(".gst"):
-            _CORE_IDS.update(e.get("id") for e in r.iter() if e.get("id"))
+    core_ids = frozenset(e.get("id") for fname, r in roots.items() if fname.endswith(".gst")
+                         for e in r.iter() if e.get("id"))
 
     # every unit in every library/system file, for RoR and universal manifestations
     all_units: dict[str, list[Warscroll]] = {}
     for fname, r in roots.items():
         for e in r.iter():
             if _ns(e.tag) == "selectionEntry" and e.get("type") == "unit":
-                ws = _warscroll(e, index)
+                ws = _warscroll(e, index, core_ids)
                 all_units.setdefault(ws.name, []).append(ws)
 
     own_files = {f"{faction}.cat", f"{faction} - Library.cat"}
@@ -255,7 +262,7 @@ def load_catalog(data_dir: Path, faction: str, army_of_renown: str | None = None
             if target is not None and _ns(target.tag) == "selectionEntry" and target.get("type") == "unit":
                 name = target.get("name", "").strip()
                 if name not in units:
-                    units[name] = _warscroll(target, index)
+                    units[name] = _warscroll(target, index, core_ids)
 
     # enhancements / formations / lores from the faction catalog's groups
     enhancements: dict[str, tuple[str, list[Ability]]] = {}

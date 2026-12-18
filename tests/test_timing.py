@@ -45,3 +45,35 @@ def test_passive_and_unknown():
     assert parse_timing("Passive").passive and parse_timing(None).passive
     t = parse_timing("When the moon is full")
     assert t.unknown and t.phases == () and not t.passive
+
+
+# real aos-data variants (checked across all factions, 2026-12-18)
+VARIANTS = [
+    ("Once Per Turn (Army), Any HeroPhase", ("hero",), "any", "Once Per Turn (Army)"),
+    ("Once Per Turn(Army), Any Combat Phase", ("combat",), "any", "Once Per Turn (Army)"),
+    ("Once Per Battle(Army), Any Shooting Phase", ("shooting",), "any", "Once Per Battle (Army)"),
+    ("Once Per Turn (Army,) Your Shooting Phase", ("shooting",), "your", "Once Per Turn (Army)"),
+    ("One Per Turn (Army), Any Combat Phase", ("combat",), "any", "Once Per Turn (Army)"),
+    ("Onec Per Turn (Army), Any Combat Phase", ("combat",), "any", "Once Per Turn (Army)"),
+    ("Start of First Battle Round", ("start_round",), "any", None),
+    ("Once Per Battle (Army), Start of First Battle Round", ("start_round",), "any", "Once Per Battle (Army)"),
+    ("End of Final Battle Round", ("end_turn",), "any", None),
+    ("Once Per Phase (Army), Reaction: You declared a **^^Move^^** ability for this unit", ("movement",), "any", "Once Per Phase (Army)"),
+    ("Your Shooting Phase, Reaction: You declared a **^^Shoot^^** ability for this unit.", ("shooting",), "your", None),
+    ("Once Per Turn (Army), Any Combat Phase, Reaction: You declared a **^^Fight^^** ability for this unit", ("combat",), "any", "Once Per Turn (Army)"),
+    ("You declared a **^^Fight^^** ability for this unit", ("combat",), "any", None),
+    ("Reaction: Opponent declared the 'Rally' command for a unit within 12\" of this unit", ("hero",), "any", None),
+    ("Reaction: You declared the 'Redeploy' command for a friendly unit", ("movement",), "any", None),
+    ("Reaction: Opponent declared the 'All-out Defence' command for a unit within 6\"", ("shooting", "combat"), "any", None),
+]
+
+
+@pytest.mark.parametrize("raw,phases,side,freq", VARIANTS)
+def test_real_data_variants(raw, phases, side, freq):
+    t = parse_timing(raw)
+    assert (t.phases, t.side, t.frequency, t.unknown) == (phases, side, freq, False)
+
+
+def test_once_per_phase_badge():
+    from aoscs.layout import _freq_badge
+    assert _freq_badge("Once Per Phase (Army)") == "1/phase (army)"

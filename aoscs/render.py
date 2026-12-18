@@ -52,25 +52,36 @@ def _regiment_line(item) -> str:
     return f'<div class="regiment">{fmt(text)}</div>'
 
 
+def _size_parts(w: Warscroll, entry) -> list[str]:
+    parts = []
+    if w.models_min:
+        n = w.models_min * (2 if entry and entry.reinforced else 1)
+        parts.append(f"{n} model{'s' if n != 1 else ''}")
+    if entry and entry.points is not None:
+        regiment = entry.regiment.startswith("Regiment of Renown")
+        parts.append(f"{entry.points} pts" + (" (regiment)" if regiment else ""))
+    return parts
+
+
 def _warscroll(item) -> str:
     entry = item.entry if isinstance(item, ArmyUnit) else None
     w: Warscroll = item.warscroll if isinstance(item, ArmyUnit) else item
     count = item.count if isinstance(item, ArmyUnit) else 1
-    size = []
-    if w.models_min:
-        n = w.models_min * (2 if entry and entry.reinforced else 1)
-        size.append(f"{n} model{'s' if n != 1 else ''}")
-    if entry and entry.points is not None:
-        regiment = entry.regiment.startswith("Regiment of Renown")
-        size.append(f"{entry.points} pts" + (" (regiment)" if regiment else ""))
-    if count > 1:
-        size.append(f"×{count}")
+    copies = item.entries if isinstance(item, ArmyUnit) and item.entries else ([entry] if entry else [])
+    differ = len({(e.reinforced, e.points) for e in copies}) > 1
+    if differ:   # e.g. one reinforced copy and one not: show each
+        size_text = " + ".join(" · ".join(_size_parts(w, e)) for e in copies)
+    else:
+        parts = _size_parts(w, entry)
+        if count > 1:
+            parts.append(f"×{count}")
+        size_text = " · ".join(parts)
     stats = [("Move", w.move), ("Health", w.health), ("Save", w.save)]
     stats.append(("Banishment", w.banishment) if w.kind == "manifestation" else ("Control", w.control))
     if w.ward:
         stats.append(("Ward", w.ward))
     out = [f'<div class="warscroll"><div class="whead"><span class="wname">{fmt(w.name)}</span>'
-           f'<span class="size">{fmt(" · ".join(size))}</span></div>',
+           f'<span class="size">{fmt(size_text)}</span></div>',
            _regiment_line(item),
            '<div class="stats">' + "".join(f"<span><b>{k}</b>{fmt(v)}</span>" for k, v in stats if v) + "</div>"]
     if w.weapons:

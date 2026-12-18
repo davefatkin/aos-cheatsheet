@@ -170,3 +170,14 @@ def test_pdf_and_hand_typed_overrides_have_different_marks():
     hand = ab(name="By Hand", overridden=True, origin="manual")
     html = render_html(sheet([Section("hero", "Hero Phase", [Block("Your turn", [Entry("T", pdf), Entry("T", hand)])])]), 2, 7)
     assert html.count("†") == 1 and html.count("‡") == 1
+
+
+def test_copies_with_different_setups_are_each_shown():
+    au = ArmyUnit(UnitEntry("Test Unit", 410, "R", reinforced=True), ws(models_min=3), count=2,
+                  regiments=["R", "R"], entries=[UnitEntry("Test Unit", 410, "R", reinforced=True),
+                                                 UnitEntry("Test Unit", 200, "R")])
+    same = ArmyUnit(UnitEntry("Other", 100, "R"), ws(name="Other", models_min=5), count=2, regiments=["R", "R"],
+                    entries=[UnitEntry("Other", 100, "R"), UnitEntry("Other", 100, "R")])
+    html = render_html(sheet(warscrolls=[au, same]), 2, 7)
+    assert "6 models · 410 pts + 3 models · 200 pts" in html
+    assert "5 models · 100 pts · ×2" in html

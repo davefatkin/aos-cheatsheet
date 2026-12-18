@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import subprocess
 import urllib.error
+import warnings
 import json
 import os
 import re
@@ -109,10 +110,14 @@ def cmd_build(a) -> int:
     cfg = _config()
     ref = a.ref or cfg.get("ref", "main")
     try:
-        data = fetch(ref, _cache(), refresh=a.refresh)
+        with warnings.catch_warnings(record=True) as caught:   # e.g. "using cache": show it like any warning
+            warnings.simplefilter("always")
+            data = fetch(ref, _cache(), refresh=a.refresh)
     except DataUnavailable as e:
         print(f"error: {e}")
         return EXIT_DOWNLOAD
+    for w in caught:
+        print(f"warning: {w.message}")
     spec = parse_export(Path(a.list).read_text(), known_factions(data))
     for line in spec.unparsed:  # shown on every exit path: it often explains a resolve failure
         print(f"warning: unrecognized export line: {line}")
@@ -156,7 +161,7 @@ def cmd_build(a) -> int:
         print(f"warning: {w}")
     print(f"{result.columns} columns at {result.font_pt:g}pt, pages: {result.pages}")
     if result.overflow:
-        print(f"OVERFLOW: {result.pages} pages even at 6pt / 3 columns. Largest sections:")
+        print(f"OVERFLOW: {result.pages} pages even at {result.font_pt:g}pt / {result.columns} columns. Largest sections:")
         for title, n in _section_sizes(sheet)[:6]:
             print(f"  {title}: ~{n} chars")
     print(f"PDF:  {result.pdf}")
@@ -205,7 +210,8 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--notes")
     b.add_argument("--no-core", action="store_true")
     b.add_argument("--no-tactics", action="store_true")
-    b.add_argument("--no-warscrolls", action="store_true")
+    b.add_argument("--no-warscrolls", action="store_true",
+                   help="leave out warscroll blocks (unit passive abilities are only listed there)")
     b.add_argument("--columns", type=int, choices=(2, 3))
     b.add_argument("--ref")
     b.add_argument("--out")

@@ -162,3 +162,10 @@ def test_army_of_renown_lore_naming_and_the_prefixed_manifestations(cat):
 def test_scourge_prefix_with_an_alias(cat):
     army = resolve(spec(units=["Scourge of Testing: Hunters Alias"]), cat, {"hunters alias": "Test Hunters with Test Scythes"})
     assert army.units[0].warscroll.data_name == "Test Hunters with Test Scythes (Scourge of Testing)"
+
+
+def test_each_copy_keeps_its_own_entry(cat):
+    s = spec(units=["Test Hunters with Test Scythes", "Test Hunters with Test Scythes"])
+    s.units[0].reinforced = True
+    au = resolve(s, cat, {}).units[0]
+    assert [e.reinforced for e in au.entries] == [True, False]
