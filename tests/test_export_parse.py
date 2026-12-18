@@ -106,3 +106,38 @@ def test_more_export_variants():
     assert s.units[0].wargear == ["Test Staff"] and s.faction_terrain == ["Test Wood"]
     assert [u.regiment for u in s.units] == ["General's Regiment", "Auxiliary Units", "Regiment 1"]
     assert s.unparsed == []
+
+
+def test_war_nexus_export():
+    s = parse_export((FX / "sample-warnexus.txt").read_text(), KNOWN)
+    assert (s.name, s.points, s.limit, s.drops, s.app) == ("Swordfish crew - Bebop", 1990, 2000, 3, "warnexus")
+    assert (s.faction, s.formation, s.manifestation_lore) == ("Testfaction", "Test Formation", "Manifestations of Testing")
+    assert s.tactic_cards == ["Test Card", "Other Card"] and s.faction_terrain == ["Test Wood"]
+    assert [u.name for u in s.units] == ["Test Hero", "Test Hunters with Test Scythes",
+                                         "Scourge of Aqshy Test Hunters with Test Scythes"]   # "6x" and "SoA"
+    assert s.units[1].wargear == ["Test Scythe"] and s.units[2].enhancements == [("Test Aspect", 10)]
+    assert s.unparsed == []
+
+
+def test_new_recruit_export():
+    s = parse_export((FX / "sample-newrecruit.txt").read_text(), KNOWN)
+    assert (s.name, s.points, s.ghb, s.app) == ("Bebop list", 1990, "General's Handbook 2026-27", "newrecruit")
+    assert (s.faction, s.formation) == ("Testfaction", "Test Formation")
+    assert s.tactic_cards == ["Test Card", "Other Card"]
+    assert s.units[1].enhancements == [("Test Aspect", 10)] and s.units[1].wargear == ["Champion"]
+    assert s.faction_terrain == ["Test Wood"] and s.unparsed == []
+
+
+def test_war_nexus_army_of_renown_on_the_pipe_line():
+    raw = (FX / "sample-warnexus.txt").read_text().replace("Testfaction | Test Formation", "Testfaction | Test Host")
+    s = parse_export(raw, KNOWN)
+    assert s.army_of_renown == "Test Host" and s.formation is None
+
+
+def test_older_war_nexus_tactic_cards_without_a_label():
+    raw = (FX / "sample-warnexus.txt").read_text()
+    raw = raw.replace("Testfaction | Test Formation", "Testfaction | Test Host")
+    raw = raw.replace("Battle Tactics: Test Card / Other Card", "Test Card, Other Card")
+    s = parse_export(raw, KNOWN)
+    assert s.tactic_cards == ["Test Card", "Other Card"] and s.army_of_renown == "Test Host"
+    assert s.formation is None and s.unparsed == []

@@ -76,7 +76,7 @@ def _sides(side: str | None) -> list[str]:
 
 def app_label(app: str, version_line: str) -> str:
     """'GW app 1.42.0, data 514' from the export's version lines."""
-    name = {"gw": "GW app", "sigdex": "Sigdex"}.get(app, app)
+    name = {"gw": "GW app", "sigdex": "Sigdex", "warnexus": "War Nexus", "newrecruit": "New Recruit"}.get(app, app)
     fields = dict(re.findall(r"([A-Za-z ]+?):\s*([^|]+)", version_line))
     fields = {k.strip().lower(): v.strip() for k, v in fields.items()}
     version = fields.get("app") or fields.get("app version")

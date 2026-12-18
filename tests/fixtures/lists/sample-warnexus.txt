@@ -1,0 +1,22 @@
+Swordfish crew - Bebop 
+-----
+Testfaction | Test Formation
+Points: 1990/2000 points
+Drops: 3 drops
+Battle Tactics: Test Card / Other Card
+Spell Lore: Lore of Tests
+Manifestation Lore: Manifestations of Testing (20 pts)
+Faction Terrain: Test Wood
+-----
+General's Regiment
+Test Hero (200)
+• General
+6x Test Hunters with Test Scythes (240)
+• Reinforced
+- Options: 2x Test Scythe
+---
+Regiment 1
+3x SoA Test Hunters with Test Scythes (120)
+• Test Aspect (10 pts)
+-----
+Created with War Nexus 1.1.4 on ageofspoon.com/warnexus | Game Version: 4.2.0

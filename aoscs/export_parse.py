@@ -11,12 +11,17 @@ from aoscs.model import ListSpec, RoREntry, UnitEntry
 
 _POINTS = re.compile(r"^(.*?)\s*(\d+)/(\d+) pts$")
 _UNIT = re.compile(r"^(.+?) \((\d+)\)$")
-_ENH_COST = re.compile(r"^(.+?)\s*(?:-\s*\((\d+)\)\s*Points|\((\d+)\))$")
+_ENH_COST = re.compile(r"^(.+?)\s*(?:-\s*\((\d+)\)\s*Points|\((\d+)(?:\s*pts)?\))$")
 _WARGEAR = re.compile(r"^\d+\s*x?\s+(.+)$")
-_REGIMENT = re.compile(r"^(General's Regiment|Regiment \d+|Auxiliary Units)$")
+_REGIMENT = re.compile(r"^(General's Regiment|Regiment \d+|Auxiliary Units|Auxiliary)$")
+_NAME_POINTS = re.compile(r"^(.*?)\s*\((\d+) points\)(?:\s*-\s*✦?\s*(.+))?$")   # New Recruit
+_KEYED_POINTS = re.compile(r"^Points:\s*(\d+)/(\d+) points$")                     # War Nexus
+_MODEL_COUNT = re.compile(r"^\d+x\s+")
+_APPS = (("sigdex", "sigdex"), ("war nexus", "warnexus"), ("new recruit", "newrecruit"), ("newrecruit", "newrecruit"),
+         ("warhammer age of sigmar", "gw"))
 _LORE = re.compile(r"^(Spell|Prayer|Manifestation) Lore\s*[-:]\s*(.+)$")
 _TACTICS = re.compile(r"^Battle Tactics?(?: Cards?)?\s*[:-]\s*(.+)$")
-_COST_SUFFIX = re.compile(r"\s*\(\d+(?: Points)?\)$")
+_COST_SUFFIX = re.compile(r"\s*\(\d+(?: Points| pts)?\)$")
 _SEPARATOR = re.compile(r"^(?:-{3,}|`{3,}|={3,})$")
 _IGNORED = re.compile(r"^(?:Wounds|Auxiliaries): ?\d+(?: \(\+\d+ Points\))?$")
 _INVISIBLE = re.compile("[\u200b-\u200f\u2060-\u2064\ufeff]")
@@ -58,17 +63,18 @@ def parse_export(text: str, known: dict[str, set[str]] | None = None) -> ListSpe
     version: list[str] = []
     free: list[str] = []          # header lines no rule claimed: name, faction, formation, AoR
     aor_next = False              # an "Army of Renown" line marks the pipe line's second field
+    last_key: str | None = None   # header line just read, for bullets that continue it
 
     for line in lines:
         if section == "version":
             version.append(line)
             continue
         if line.startswith("Created with"):
-            spec.app = "sigdex" if "sigdex" in line.lower() else "gw"
+            spec.app = next((app for key, app in _APPS if key in line.lower()), "other")
             section = "version"
             continue
-        if _REGIMENT.match(line):
-            section, current_unit, current_ror = line, None, None
+        if m := _REGIMENT.match(line):
+            section, current_unit, current_ror = ("Auxiliary Units" if m.group(1) == "Auxiliary" else line), None, None
             continue
         if line == "Regiments of Renown":
             section, current_unit, current_ror = "ror", None, None
@@ -81,6 +87,18 @@ def parse_export(text: str, known: dict[str, set[str]] | None = None) -> ListSpe
             continue
 
         if section is None:  # header
+            if m := _KEYED_POINTS.match(line):
+                spec.points, spec.limit = int(m.group(1)), int(m.group(2))
+                continue
+            if not spec.name and (m := _NAME_POINTS.match(line)):
+                spec.name, spec.points = m.group(1), int(m.group(2))
+                if m.group(3):
+                    spec.ghb = m.group(3).strip()
+                continue
+            if line.startswith(_BULLETS) and last_key == "tactics":   # New Recruit: one card per bullet
+                spec.tactic_cards.append(line.lstrip("•*").strip())
+                continue
+            last_key = None
             if m := _POINTS.match(line):
                 spec.points, spec.limit = int(m.group(2)), int(m.group(3))
                 if m.group(1):
@@ -120,6 +138,7 @@ def parse_export(text: str, known: dict[str, set[str]] | None = None) -> ListSpe
                 continue
             if m := _TACTICS.match(line):
                 spec.tactic_cards = [c.strip() for c in re.split(r",| and | / ", m.group(1)) if c.strip()]
+                last_key = "tactics"
                 continue
             free.append(line)
             continue
@@ -153,8 +172,15 @@ def parse_export(text: str, known: dict[str, set[str]] | None = None) -> ListSpe
             else:
                 current_unit.enhancements.append((opt, None))
             continue
+        if line.startswith("- Options:") and current_unit is not None:    # War Nexus wargear
+            for item in line.split(":", 1)[1].split(","):
+                if item.strip():
+                    current_unit.wargear.append(_MODEL_COUNT.sub("", item.strip()))
+            continue
         if m := _UNIT.match(line):
-            current_unit = UnitEntry(m.group(1), int(m.group(2)), section)
+            name = _MODEL_COUNT.sub("", m.group(1))                       # War Nexus: "10x Saurus Guard"
+            name = re.sub(r"^SoA ", "Scourge of Aqshy ", name)            # War Nexus shorthand
+            current_unit = UnitEntry(name, int(m.group(2)), section)
             spec.units.append(current_unit)
             continue
         spec.unparsed.append(line)
@@ -166,8 +192,9 @@ def parse_export(text: str, known: dict[str, set[str]] | None = None) -> ListSpe
 
 def _assign_free_lines(spec: ListSpec, free: list[str], known, known_norm, aor_next: bool) -> None:
     """Name, faction, formation, and Army of Renown from the header lines nothing else claimed."""
-    if aor_next and spec.formation:
-        spec.army_of_renown, spec.formation = spec.formation, None
+    if spec.formation and spec.army_of_renown is None and (
+            aor_next or spec.formation in known.get(spec.faction, set())):
+        spec.army_of_renown, spec.formation = spec.formation, None   # an Army of Renown in the formation slot
     if not spec.faction:
         # the faction is the known faction name; without a list of factions, the line after the name
         idx = next((i for i, l in enumerate(free) if l.lower() in known_norm), None)
@@ -184,6 +211,12 @@ def _assign_free_lines(spec: ListSpec, free: list[str], known, known_norm, aor_n
         spec.name = free.pop(0)
     if free and free[0] == spec.name:
         free = free[1:]
+    if not spec.tactic_cards:   # older War Nexus: "Card One, Card Two" with no label
+        for i, line in enumerate(free):
+            if "," in line and ":" not in line:
+                spec.tactic_cards = [c.strip() for c in line.split(",") if c.strip()]
+                free = free[:i] + free[i + 1:]
+                break
     if free and spec.formation is None:
         first = free.pop(0)
         if spec.army_of_renown is None and first in known.get(spec.faction, set()):
