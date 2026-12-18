@@ -122,3 +122,37 @@ def test_inline_labels_and_badges_keep_an_even_line_pitch(tmp_path):
             baselines.append(y)
     steps = [b - a for a, b in zip(baselines, baselines[1:]) if b - a < 9.5]   # lines within paragraphs
     assert steps and max(steps) - min(steps) < 0.2, [round(x, 2) for x in steps]
+
+
+@needs_chrome
+def test_badges_on_a_first_line_clear_the_heading_above(tmp_path):
+    """A badge's shading reaches above its line; the heading must leave room so they never touch."""
+    import json
+    import re
+    import subprocess
+
+    from aoscs.model import Ability, Block, Entry, Section, Sheet
+    from aoscs.render import render_html
+    from aoscs.timing import parse_timing
+
+    entries = [Entry("TEST UNIT", Ability(name="Lorem", label="T", timing=parse_timing("Any Hero Phase"),
+                                          effect="Lorem ipsum dolor sit amet."), "1/turn (army)")]
+    sheet = Sheet(header={"name": "Gap"}, sections=[Section("hero", "Hero Phase", [Block("Any turn", entries)]),
+                                                     Section("always", "Always On", [Block("Always on", entries)])],
+                  warscrolls=[], tactic_cards=[], notes=None, footer="")
+    probe = """<script>
+    const out = [];
+    for (const h of document.querySelectorAll('h2, h3')) {
+      const e = h.nextElementSibling; if (!e || !e.classList.contains('entry')) continue;
+      const b = e.querySelector('.badge'); if (!b) continue;
+      out.push((b.getClientRects()[0].top - h.getBoundingClientRect().bottom) * 0.75);
+    }
+    document.body.setAttribute('data-gaps', JSON.stringify(out));
+    </script>"""
+    page = tmp_path / "gap.html"
+    page.write_text(render_html(sheet, 2, 7).replace("</body>", probe + "</body>"))
+    dom = subprocess.run([str(CHROME), "--headless", "--no-sandbox", "--disable-gpu", "--dump-dom", page.as_uri()],
+                         capture_output=True, text=True).stdout
+    gaps = json.loads(re.search(r'data-gaps="([^"]*)"', dom).group(1).replace("&quot;", '"'))
+    assert len(gaps) == 2 and min(gaps) >= 0.9, gaps
+    assert max(gaps) - min(gaps) < 0.05, gaps   # the same under black and gray headings

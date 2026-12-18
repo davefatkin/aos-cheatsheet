@@ -22,7 +22,7 @@ h2 {
   break-after: avoid;
 }
 h3 {
-  font-size: {{FONT_B}}pt; margin: 2pt 0 1pt; padding: 1.2pt 2pt 0.5pt; background: #e4e4e4;
+  font-size: {{FONT_B}}pt; margin: 2pt 0 1.5pt; padding: 1.2pt 2pt 0.5pt; background: #e4e4e4;
   text-box: trim-both cap text;  /* cap height to descender, so y and p stay inside */
   font-style: italic; break-after: avoid;
 }
