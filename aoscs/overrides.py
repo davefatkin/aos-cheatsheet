@@ -11,7 +11,7 @@ from typing import Callable
 from aoscs.model import Ability, Army, TacticCard
 from aoscs.timing import parse_timing
 
-TEXT_FIELDS = ("timing", "declare", "effect", "keywords")
+TEXT_FIELDS = ("timing", "used_by", "declare", "effect", "keywords")
 STAT_FIELDS = ("move", "health", "save", "control", "ward", "banishment")
 
 
@@ -61,10 +61,22 @@ _QUOTES = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": 
 
 
 def canon(text: str) -> str:
-    text = text.lower().replace("**", "").replace("^^", "").replace("•", "")
+    """Compare-friendly text: case, markup, quotes, and spacing don't matter; hyphens and minus signs do."""
+    text = text.lower().replace("**", "").replace("^^", "").replace("•", "").replace("\u00ad", "")
     text = text.translate(_QUOTES)
-    text = re.sub(r"[-\u2011\u00ad\u2010]", "", text)
+    text = re.sub(r"[\u2010\u2011\u2212]", "-", text)
     return re.sub(r"\s+", "", text)
+
+
+def _source_variants(text: str) -> list[str]:
+    """The source two ways: a hyphen at a line break kept (re-roll) and dropped (lamentiri)."""
+    kept = re.sub(r"-[ \t]*\n\s*", "-", text)
+    joined = re.sub(r"(?<=[a-z])-[ \t]*\n\s*(?=[a-z])", "", text)
+    return [canon(kept), canon(joined)]
+
+
+def _keywords(value: str) -> list[str]:
+    return [k.strip() for k in value.replace("**", "").replace("^^", "").split(",") if k.strip()]
 
 
 def _texts(ov: Override) -> list[tuple[str, str]]:
@@ -86,14 +98,20 @@ def validate(ovs: list[Override], source_text: Callable[[str], str]) -> list[str
             errors.append(f"{ov.where}: no Source line; core rules must cite an ingested PDF")
             continue
         try:
-            hay = canon(source_text(ov.source))
+            hays = _source_variants(source_text(ov.source))
         except FileNotFoundError:
             errors.append(f"{ov.where}: source '{ov.source}' not ingested")
             continue
+        where = f" in source {ov.source}" + (f" p{ov.page}" if ov.page else "")
+        found = lambda text: any(canon(text) in hay for hay in hays)
         for fname, value in _texts(ov):
-            if canon(value) not in hay:
-                errors.append(f"{ov.where}: {fname} not found verbatim in source {ov.source}"
-                              + (f" p{ov.page}" if ov.page else ""))
+            if not found(value):
+                errors.append(f"{ov.where}: {fname} not found verbatim{where}")
+        if ov.ability and ov.action in ("add", "replace") and not found(ov.ability):
+            errors.append(f"{ov.where}: ability name not found{where}")
+        for kw in _keywords(ov.keywords or ""):
+            if not found(kw):
+                errors.append(f"{ov.where}: keyword '{kw}' not found{where}")
     return errors
 
 
@@ -160,7 +178,7 @@ def _set_fields(ab: Ability, ov: Override) -> Ability:
     changes = {}
     if ov.timing is not None:
         changes["timing"] = parse_timing(ov.timing)
-    for f in ("declare", "effect", "keywords", "casting_value", "chanting_value"):
+    for f in ("used_by", "declare", "effect", "keywords", "casting_value", "chanting_value"):
         if getattr(ov, f) is not None:
             changes[f] = getattr(ov, f)
     return replace(ab, **changes, overridden=True, origin=_origin(ov), cite=_cite(ov))
@@ -173,6 +191,8 @@ def apply(army: Army, ovs: list[Override]) -> tuple[Army, list[str]]:
         kind = ov.target.partition(":")[0]
         if ov.check:
             warns.append(f"override {ov.where}: values read from an image, please check them")
+        if ov.source == "manual":
+            warns.append(f"override {ov.where}: hand-typed, not checked against a PDF (marked ‡)")
 
         if kind == "tactic":
             name = ov.target.partition(":")[2].strip()
@@ -224,6 +244,7 @@ def apply(army: Army, ovs: list[Override]) -> tuple[Army, list[str]]:
         if ov.action == "add":
             ab = Ability(name=ov.ability or "", label=_label_for(army, ov.target),
                          timing=parse_timing(ov.timing), declare=ov.declare or "", effect=ov.effect or "",
+                         used_by=ov.used_by or "",
                          keywords=ov.keywords or "", casting_value=ov.casting_value,
                          chanting_value=ov.chanting_value, origin=_origin(ov), overridden=True,
                          cite=_cite(ov))

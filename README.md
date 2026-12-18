@@ -18,7 +18,7 @@ I used to make these by hand in Word before events. This does the same thing in 
 
 Rules come from [opengameproject/aos-data](https://github.com/opengameproject/aos-data), the same BattleScribe data Sigdex uses. It's downloaded on first run and cached in `~/.cache/aos-cheatsheet`. Points always come from your export.
 
-GW's free PDFs (battle profiles, rules updates, faction packs, and battle tactic cards) usually land before the data catches up. For that gap you can put corrected text in a local overrides file. Anything you take from a GW PDF is checked word for word against that PDF, so a typo or a misremembered rule won't make it onto the sheet. Overridden entries are marked with † on the sheet.
+GW's free PDFs (battle profiles, rules updates, faction packs, and battle tactic cards) usually land before the data catches up. For that gap you can put corrected text in a local overrides file. Anything you take from a GW PDF is checked word for word against that PDF, so a typo or a misremembered rule won't make it onto the sheet. Entries changed by an override are marked on the sheet: † for text from a GW PDF, ‡ for text you typed yourself.
 
 The layout starts at two columns per page and shrinks the text until the sheet fits on two pages, switching to three columns if needed. It never goes below 6pt. If it still doesn't fit, it tells you which sections are biggest so you can turn one off.
 
@@ -124,7 +124,7 @@ Check them with:
 python -m aoscs check-overrides
 ```
 
-A build refuses to run if an override's text isn't in its source PDF. Use `source = "manual"` for text you're typing in yourself; those skip the check. When the data catches up, the build tells you which overrides now match it so you can delete them.
+A build refuses to run if an override's text, ability name, or keywords aren't in its source PDF. Use `source = "manual"` for text you're typing in yourself; those skip the check, and every build reminds you about them. When the data catches up, the build tells you which overrides now match it so you can delete them.
 
 ## Core rules
 

@@ -28,8 +28,9 @@ def _entry(label: str, a: Ability, badge: str | None) -> str:
     parts = [f'<span class="label">{head}</span>']
     if badge:
         parts.append(f'<span class="badge">{fmt(badge)}</span>')
-    if a.overridden:
-        parts.append(f'<span class="dagger" title="{fmt(a.cite or a.origin)}">†</span>')
+    if a.overridden:   # † from a GW PDF, ‡ typed by hand
+        mark = "‡" if a.origin == "manual" else "†"
+        parts.append(f'<span class="dagger" title="{fmt(a.cite or a.origin)}">{mark}</span>')
     if a.timing.reaction:
         parts.append(f'<span class="k">Reaction:</span> {fmt(a.timing.reaction)}')
     if a.used_by:
