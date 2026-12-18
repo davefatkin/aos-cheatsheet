@@ -98,48 +98,15 @@ warscrolls = true
 
 ## Keeping up with GW updates
 
-Download and extract a GW PDF:
+When GW publishes new rules, you can bring their free PDFs in before aos-data catches up:
 
 ```sh
-python -m aoscs ingest URL --type profiles --faction Sylvaneth
+python -m aoscs ingest URL --type faction --faction Sylvaneth
 ```
 
-Types are `core`, `profiles`, `errata`, `faction`, `tactic`, and `universal`. This saves the PDF and its text in the cache and records it in `local/sources.toml`. Once you've ingested a battle profiles PDF, every build checks your export's points against it.
+Types are `core`, `profiles`, `errata`, `faction`, `tactic`, and `universal`. Keep several in a list file and ingest them together with `ingest --from FILE`; `python -m aoscs sources` shows what you have and each one's id. Battle profiles are used straight away to check your points. For everything else, you copy what changed from the extracted text into `local/overrides.toml`, and `python -m aoscs check-overrides` makes sure it matches the PDF word for word. The universal commands go in `local/core-rules.md` the same way.
 
-Then add anything that differs from the data to `local/overrides.toml`, copying the text from the extracted PDF text:
-
-```toml
-[[override]]
-target = "unit:Warsong Revenant"   # unit:, enhancement:, formation:, trait:, lore:, tactic:, manifestation:, terrain:
-ability = "Some Ability"
-action = "replace"                 # replace, add, remove, file_under, stats, weapon
-effect = "Text copied from the PDF."
-source = "a1b2c3d4"                # the id that ingest printed, or "manual"
-page = 3
-```
-
-Check them with:
-
-```sh
-python -m aoscs check-overrides
-```
-
-A build refuses to run if an override's text, ability name, or keywords aren't in its source PDF. Use `source = "manual"` for text you're typing in yourself; those skip the check, and every build reminds you about them. When the data catches up, the build tells you which overrides now match it so you can delete them.
-
-## Core rules
-
-The data doesn't include the universal commands (Rally, Redeploy, All-out Attack, and so on). To get them on the sheet, ingest the core rules PDF and copy them into `local/core-rules.md`:
-
-```
-### ALL-OUT ATTACK
-Timing: Reaction: You declared an Attack ability
-Command: 1
-Used By: ...
-Effect: ...
-Source: <core source id> p31
-```
-
-These are checked against the PDF the same way.
+[docs/gw-updates.md](docs/gw-updates.md) walks through it step by step: finding the PDFs, what each type is for, writing overrides, the core rules file, and cleaning up once aos-data catches up.
 
 ## Tests
 

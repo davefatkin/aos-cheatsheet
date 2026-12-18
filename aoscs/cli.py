@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import subprocess
 import urllib.error
 import warnings
@@ -16,7 +17,8 @@ from pathlib import Path
 from aoscs.core_rules import core_overrides, load_core_rules
 from aoscs.export_parse import parse_export
 from aoscs.fit import ToolMissing, fit
-from aoscs.gwpdf import TYPES, ingest, latest_profiles, load_sources, pdf_dir, points_warnings, source_text
+from aoscs.gwpdf import (TYPES, current_profiles, ingest, latest_profiles, load_sources, pdf_dir, points_warnings,
+                         source_text)
 from aoscs.layout import Options, build_sheet
 from aoscs.overrides import apply, load_overrides, validate
 from aoscs.render import render_html
@@ -170,26 +172,74 @@ def cmd_build(a) -> int:
     return 0
 
 
+def read_pdf_list(path: Path) -> tuple[list[tuple[str, str, str | None]], list[str]]:
+    """Lines of "TYPE URL [FACTION]"; blank lines and # comments are skipped."""
+    jobs, errors = [], []
+    for n, line in enumerate(Path(path).read_text().splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        if len(parts) < 2 or parts[0] not in TYPES:
+            errors.append(f"{path} line {n}: expected TYPE URL [FACTION] with TYPE one of {', '.join(TYPES)}")
+            continue
+        jobs.append((parts[0], parts[1], " ".join(parts[2:]) or None))
+    return jobs, errors
+
+
 def cmd_ingest(a) -> int:
+    if a.from_file:
+        jobs, errors = read_pdf_list(Path(a.from_file))
+        if errors:
+            for err in errors:
+                print(f"error: {err}")
+            return 2
+    else:
+        jobs = [(a.type, a.url, a.faction)]
     cfg = _config()
     known = None
     try:
         data = fetch(cfg.get("ref", "main"), _cache())
-        known = sorted({p.stem.split(" - ")[0] for p in Path(data).glob("*.cat")})
+        known = sorted(known_factions(data))
     except DataUnavailable:
         pass
-    try:
-        src = ingest(a.url, a.type, a.faction, _cache(), _local() / "sources.toml", known_factions=known)
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
-        if isinstance(e, FileNotFoundError) and e.filename in TOOLS:
-            raise
-        print(f"error: could not download {a.url} ({e})")
-        return EXIT_DOWNLOAD
-    d = pdf_dir(_cache())
-    print(f"source id: {src.id}  ({src.title})")
-    print(f"text:   {d / (src.id + '.txt')}")
-    if a.faction:
-        print(f"section: {d / (src.id + '.' + _slug(a.faction) + '.txt')}")
+    failed = 0
+    for type_, url, faction in jobs:
+        try:
+            src = ingest(url, type_, faction, _cache(), _local() / "sources.toml", known_factions=known)
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            if isinstance(e, FileNotFoundError) and e.filename in TOOLS:
+                raise
+            print(f"error: could not download {url} ({e})")
+            failed += 1
+            continue
+        d = pdf_dir(_cache())
+        print(f"source id: {src.id}  ({src.title})")
+        print(f"text:   {d / (src.id + '.txt')}")
+        if faction:
+            print(f"section: {d / (src.id + '.' + _slug(faction) + '.txt')}")
+    return EXIT_DOWNLOAD if failed else 0
+
+
+def cmd_sources(_a) -> int:
+    sources = load_sources(_local() / "sources.toml")
+    if not sources:
+        print("no PDFs ingested yet")
+        return 0
+    overrides = Counter(o.source for o in load_overrides(_local() / "overrides.toml"))
+    core = Counter(o.source for o in core_overrides(_local() / "core-rules.md"))
+    current = current_profiles(sources)
+    for s in sources:
+        notes = []
+        if n := overrides.get(s.id, 0):
+            notes.append(f"{n} override{'s' if n != 1 else ''}")
+        if n := core.get(s.id, 0):
+            notes.append(f"{n} core rule{'s' if n != 1 else ''}")
+        if s.type == "profiles":
+            notes.append("used by the points check" if s.id == current.id else f"replaced by {current.id}")
+        title = s.title if s.title != s.id else re.sub(r"\.pdf$", "", s.url.rsplit("/", 1)[-1])
+        print(f"{s.id}  {s.type:9} {s.fetched}  {(s.faction or '-')[:22]:22}  {title[:48]}"
+              + (f"  ({', '.join(notes)})" if notes else ""))
     return 0
 
 
@@ -218,13 +268,19 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--refresh", action="store_true")
     b.set_defaults(func=cmd_build)
     i = sub.add_parser("ingest", help="download and extract a GW update PDF")
-    i.add_argument("url")
-    i.add_argument("--type", required=True, choices=TYPES)
+    i.add_argument("url", nargs="?")
+    i.add_argument("--type", choices=TYPES)
     i.add_argument("--faction")
+    i.add_argument("--from", dest="from_file", metavar="FILE",
+                   help='ingest every PDF listed in FILE, one "TYPE URL [FACTION]" per line')
     i.set_defaults(func=cmd_ingest)
+    sr = sub.add_parser("sources", help="list ingested PDFs, their ids, and which overrides use them")
+    sr.set_defaults(func=cmd_sources)
     c = sub.add_parser("check-overrides", help="verify overrides word for word against their PDFs")
     c.set_defaults(func=cmd_check)
     args = p.parse_args(argv)
+    if args.cmd == "ingest" and not args.from_file and not (args.url and args.type):
+        p.error("ingest needs a URL and --type, or --from FILE")
     try:
         return args.func(args)
     except ToolMissing as e:
