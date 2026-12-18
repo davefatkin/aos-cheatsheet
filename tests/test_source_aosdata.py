@@ -118,3 +118,30 @@ def test_ambiguity_is_lazy_and_canon_equal_texts_are_not_ambiguous(fx_data):
 def test_missing_faction_raises_catalog_error(fx_data):
     with pytest.raises(CatalogError, match="no catalog for faction 'Nope'"):
         load_catalog(fx_data, "Nope")
+
+
+def test_fetch_uses_a_short_timeout(tmp_path):
+    seen = []
+
+    def opener(url, timeout=None):
+        seen.append(timeout)
+        raise OSError("offline")
+
+    with pytest.raises(DataUnavailable):
+        fetch("main", tmp_path, opener=opener)
+    assert seen and max(seen) <= 30
+
+
+def test_truncated_download_keeps_the_existing_cache(tmp_path):
+    cached = tmp_path / "aos-data" / "main"
+    cached.mkdir(parents=True)
+    (cached / "Good.cat").write_text("<c/>")
+    (cached / "meta.json").write_text('{"ref":"main","sha":"abc","date":"2026-12-14","fetched":"2000-01-01"}')
+    good = _tarball({"A.gst": "<g/>"})
+
+    def opener(url, timeout=None):
+        return io.BytesIO(b"{}" if "api.github.com" in url else good[: len(good) // 2])   # cut off mid-download
+
+    with pytest.warns(UserWarning, match="cache"):
+        assert fetch("main", tmp_path, opener=opener) == cached
+    assert (cached / "Good.cat").exists() and not (cached / "A.gst").exists()

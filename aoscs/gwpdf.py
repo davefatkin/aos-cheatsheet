@@ -251,7 +251,7 @@ def ingest(url: str, type: str, faction: str | None, cache: Path, sources_path: 
            opener=urllib.request.urlopen, known_factions: list[str] | None = None) -> Source:
     if type not in TYPES:
         raise ValueError(f"type must be one of {TYPES}")
-    with opener(url, timeout=120) as r:
+    with opener(url, timeout=30) as r:
         blob = r.read()
     sha = hashlib.sha256(blob).hexdigest()
     sid = sha[:8]

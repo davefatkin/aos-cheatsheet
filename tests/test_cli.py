@@ -224,3 +224,31 @@ def test_build_recognises_army_of_renown_in_the_formation_slot(env):
     p = tmp / "aor.txt"
     p.write_text((FX_LISTS / "sample-sigdex-nameless.txt").read_text().replace("Test Formation\n", "Test Host\n"))
     assert cli.main(["build", str(p), "--out", str(tmp / "out")]) == 0
+
+
+def test_cache_fallback_warning_is_printed(env, monkeypatch, capsys, fx_data):
+    import warnings
+    tmp, _, _ = env
+
+    def fallback(ref, cache, refresh=False):
+        warnings.warn("aos-data ref 'main' could not be downloaded (offline); using cache")
+        return fx_data
+
+    monkeypatch.setattr(cli, "fetch", fallback)
+    assert cli.main(["build", str(_list(tmp)), "--out", str(tmp / "out")]) == 0
+    assert "warning: aos-data ref 'main' could not be downloaded (offline); using cache" in capsys.readouterr().out
+
+
+def test_overflow_message_names_the_columns_used(env, monkeypatch, capsys):
+    tmp, _, _ = env
+    monkeypatch.setattr(cli, "fit", lambda render, out_stem, columns=None: FitResult(
+        Path(out_stem).with_suffix(".pdf"), Path(out_stem).with_suffix(".html"), 2, 6.0, 3, True))
+    cli.main(["build", str(_list(tmp)), "--out", str(tmp / "out"), "--columns", "2"])
+    out = capsys.readouterr().out
+    assert "even at 6pt / 2 columns" in out and "3 columns" not in out
+
+
+def test_no_warscrolls_help_mentions_passives(capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["build", "--help"])
+    assert "passive" in capsys.readouterr().out
