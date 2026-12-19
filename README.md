@@ -108,6 +108,41 @@ Types are `core`, `profiles`, `errata`, `faction`, `tactic`, and `universal`. Ke
 
 [docs/gw-updates.md](docs/gw-updates.md) walks through it step by step: finding the PDFs, what each type is for, writing overrides, the core rules file, and cleaning up once aos-data catches up.
 
+## A web page for your club
+
+`python -m aoscs serve` runs a small web page where people paste their list and download the sheet. It uses your rule files the same way the command line does, so everyone's sheet gets your overrides, aliases, and core rules. If a name in a list doesn't match, the page shows the closest matches so they can pick one, or leave that unit off.
+
+It has no login of its own. I run mine behind Cloudflare Access, and the page checks the Access token on every request, so it needs your team domain and the Access application's AUD tag. Without them it won't start, unless you pass `--no-access-check`. Only do that where you trust everyone who can reach the port.
+
+| Setting | What it does |
+|---|---|
+| `ACCESS_TEAM_DOMAIN` | your Access team domain, like `yourteam.cloudflareaccess.com` |
+| `ACCESS_AUD` | the AUD tag of the Access application in front of the page |
+| `NTFY_URL` | an [ntfy](https://ntfy.sh) topic for alerts: names that didn't match, problems on the server's side, and the aos-data branch in your `config.toml` going away or being merged into `main` |
+| `NTFY_TOKEN` | the access token for that topic, if it needs one |
+| `NTFY_SHEETS` | set to `1` to also hear about every sheet made |
+
+With Docker Compose:
+
+```yaml
+services:
+  cheatsheet:
+    image: ghcr.io/davefatkin/aos-cheatsheet
+    command: ["serve", "--host", "0.0.0.0", "--port", "8080"]
+    user: "1000:1000"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    env_file: [./cheatsheet.env]
+    volumes:
+      - ./cheatsheet-data:/data
+```
+
+Put it behind your reverse proxy rather than publishing the port. Sheets are kept for an hour, each person can make 20 in ten minutes, and pasted lists are capped at a size no real export comes near.
+
+To copy your rule files to the server, run `scripts/sync-server.sh user@host:path/to/cheatsheet-data`. It sends `config.toml`, `aliases.toml`, `overrides.toml`, `core-rules.md`, `sources.toml`, and the ingested GW PDF text, replacing what's there. The server downloads aos-data itself.
+
 ## Tests
 
 ```sh
