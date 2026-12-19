@@ -112,7 +112,7 @@ Types are `core`, `profiles`, `errata`, `faction`, `tactic`, and `universal`. Ke
 
 `python -m aoscs serve` runs a small web page where people paste their list and download the sheet. It uses your rule files the same way the command line does, so everyone's sheet gets your overrides, aliases, and core rules. If a name in a list doesn't match, the page shows the closest matches so they can pick one, or leave that unit off.
 
-It has no login of its own. I run mine behind Cloudflare Access, and the page checks the Access token on every request, so it needs your team domain and the Access application's AUD tag. Without them it won't start, unless you pass `--no-access-check`. Only do that where you trust everyone who can reach the port.
+It has no login of its own. It can check a Cloudflare Access token on every request (the two `ACCESS_` settings below); without them it won't start unless you pass `--no-access-check`. Only do that where you trust everyone who can reach the port, or where something in front of it handles logins.
 
 To try it on your own machine:
 
@@ -124,8 +124,8 @@ and open http://127.0.0.1:8080. `--host` and `--port` change where it listens; i
 
 | Setting | What it does |
 |---|---|
-| `ACCESS_TEAM_DOMAIN` | your Access team domain, like `yourteam.cloudflareaccess.com` |
-| `ACCESS_AUD` | the AUD tag of the Access application in front of the page |
+| `ACCESS_TEAM_DOMAIN` | Cloudflare Access team domain, like `yourteam.cloudflareaccess.com` |
+| `ACCESS_AUD` | the Access application's AUD tag |
 | `NTFY_URL` | an [ntfy](https://ntfy.sh) topic for alerts: names that didn't match, problems on the server's side, aos-data downloads falling back to the cached copy, and the aos-data branch in your `config.toml` going away or being merged into `main` (checked once a day) |
 | `NTFY_TOKEN` | the access token for that topic, if it needs one |
 | `NTFY_SHEETS` | set to `1` to also hear about every sheet made |
@@ -156,12 +156,6 @@ services:
 The rule files are mounted read-only; only the aos-data download folder is writable, and it has to exist before the first start. Don't add `init: true`: the server is meant to be the container's first process, where it keeps its environment (and your ntfy token) unreadable to the Chromium it runs, stops cleanly, and cleans up after Chromium itself.
 
 Put it behind your reverse proxy rather than publishing the port. Sheets are kept for an hour, each person can make 20 in ten minutes, and pasted lists are capped at a size no real export comes near.
-
-If Cloudflare is in front of it:
-
-- In the Access application, set the cookie's SameSite attribute to Lax.
-- Make sure no cache rule ignores the page's `Cache-Control: no-store`, or a sheet could be served from Cloudflare's cache after it's gone. A rule that caches other files on the same hostname should leave out the page's path.
-- Turn Rocket Loader off for it. The page pins its script by hash, and Rocket Loader rewrites scripts, which stops the page working.
 
 To copy your rule files to the server, run `scripts/sync-server.sh user@host:path/to/cheatsheet-data`. It sends `config.toml`, `aliases.toml`, `overrides.toml`, `core-rules.md`, `sources.toml`, and the ingested GW PDF text, replacing what's there, and it won't run against a destination with no folder after the colon. The server downloads aos-data itself.
 
