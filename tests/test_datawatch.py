@@ -128,3 +128,37 @@ def test_check_ref_default_get_json_sends_github_accept(monkeypatch):
     assert check_ref(REF).state == "ok"
     c, _ = urls()
     assert seen[c] == ("application/vnd.github+json", 30)
+
+
+def flaky_watch(responses):
+    sent, fail = [], [True]
+
+    def send(*a):
+        if fail[0]:
+            raise OSError("ntfy down")
+        sent.append(a)
+    n = Notifier("https://push.example/topic", send=send, log=lambda s: None, background=True)
+    return DataWatch(n, lambda: REF, lambda r: "2026-12-14", get_json=fake(responses)), sent, fail
+
+
+def test_merged_alert_retried_when_ntfy_was_down():
+    c, cmp = urls()
+    w, sent, fail = flaky_watch({c: {}, cmp: {"ahead_by": 0}})
+    w.tick()
+    assert sent == []
+    fail[0] = False
+    w.tick()
+    assert len(sent) == 1 and "merged" in sent[0][1]
+    w.tick()
+    assert len(sent) == 1
+
+
+def test_failing_alert_retried_after_the_third_failure():
+    c, cmp = urls()
+    w, sent, fail = flaky_watch({c: OSError("down"), cmp: {}})
+    for _ in range(3):
+        w.tick()
+    assert sent == []
+    fail[0] = False
+    w.tick()
+    assert len(sent) == 1 and "failing" in sent[0][1]

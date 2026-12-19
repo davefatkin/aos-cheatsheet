@@ -13,6 +13,19 @@ if [ $# -ne 1 ] || [ -z "$1" ]; then
   exit 2
 fi
 dest=${1%/}
+# --delete runs on .cache/gwpdf/ under DEST, so DEST must be a real folder: a remote path after the
+# colon, or a local folder that already exists. Never the root.
+case "$dest" in
+  *:*) path=${dest#*:}
+       if [ -z "$path" ] || [ "$path" = "/" ] || [ -z "${dest%%:*}" ]; then
+         echo "error: give a folder after the colon, such as user@host:docker/cheatsheet" >&2
+         exit 2
+       fi ;;
+  *)   if [ ! -d "$dest" ] || [ "$(cd "$dest" && pwd -P)" = "/" ]; then
+         echo "error: $dest isn't an existing folder (or it's the root)" >&2
+         exit 2
+       fi ;;
+esac
 local_dir=${AOSCS_LOCAL:-local}
 cache_dir=${AOSCS_CACHE:-$HOME/.cache/aos-cheatsheet}
 

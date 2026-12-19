@@ -69,7 +69,10 @@ class Harness:
     def request(self, method, path, body=None, headers=None, raw=None):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-        conn.request(method, "/" + path.lstrip("/"), body=data, headers=headers or {})
+        headers = dict(headers or {})
+        if method == "POST":
+            headers.setdefault("Content-Type", "application/json")
+        conn.request(method, "/" + path.lstrip("/"), body=data, headers=headers)
         r = conn.getresponse()
         out = (r.status, dict(r.getheaders()), r.read())
         conn.close()
@@ -142,7 +145,10 @@ def test_unmatched_items_flags(tmp_path, local):
         assert unit["can_leave_off"] and unit["candidates"] == ["Test Hero"] and not unit["ambiguous"]
         assert not form["can_leave_off"]
         assert enh["ambiguous"] and enh["candidates"] == [] and enh["can_leave_off"]
-        assert len([s for s in hh.sent if s[1] == "Unmatched name"]) == 3
+        alerts = [s for s in hh.sent if s[1] == "Unmatched names"]
+        assert len(alerts) == 1
+        assert all(n in alerts[0][2] for n in ("Lorem Unit", "Lorem Formation", "Twin Trait"))
+        assert "two texts" in alerts[0][2]
     finally:
         hh.close()
 
@@ -204,8 +210,13 @@ def test_expired_link_page(h):
 
 
 def test_two_builds_same_name_both_kept(tmp_path, local):
+    running, most = [0], [0]
+
     def slow(text, opts):
+        running[0] += 1
+        most[0] = max(most[0], running[0])
         time.sleep(0.2)
+        running[0] -= 1
         return ok_result(opts)
     hh = Harness(tmp_path, slow)
     try:
@@ -216,6 +227,7 @@ def test_two_builds_same_name_both_kept(tmp_path, local):
         urls = {r["url"] for r in results}
         assert len(urls) == 2
         assert all(hh.request("GET", u)[0] == 200 for u in urls)
+        assert most[0] == 1   # the second waited
     finally:
         hh.close()
 
@@ -425,7 +437,10 @@ def test_page_has_no_html_sinks(h):
     page = body.decode()
     for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"):
         assert sink not in page, sink
-    assert hdrs["Content-Security-Policy"] == PAGE_CSP
+    csp = hdrs["Content-Security-Policy"]
+    for part in PAGE_CSP.split("; "):
+        if not part.startswith("script-src"):
+            assert part in csp, part
 
 
 def test_page_limits_match_the_server(h):
@@ -437,3 +452,182 @@ def test_pdf_framing_headers(h):
     _, r = h.build()
     hdrs = h.request("GET", r["url"])[1]
     assert hdrs["X-Frame-Options"] == "SAMEORIGIN" and hdrs["Content-Security-Policy"] == "frame-ancestors 'self'"
+
+
+
+@pytest.mark.parametrize("text", ["", "  \n \t"])
+def test_empty_list_is_a_message(h, text):
+    status, r = h.build({"list": text})
+    assert r["status"] == "problem" and r["fixable"] and r["message"] == "Paste your list export first."
+    assert h.calls == [] and h.sent == []
+
+
+def test_too_many_unmatched_is_one_message(tmp_path, local):
+    def fn(text, opts):
+        return BuildResult("unmatched", faction="Testfaction",
+                           unmatched=[Unresolved("unit", f"Fake {i}", []) for i in range(40)])
+    hh = Harness(tmp_path, fn)
+    try:
+        _, r = hh.build()
+        assert r["status"] == "problem" and r["fixable"] and "didn't match" in r["message"]
+        alerts = [s for s in hh.sent if s[1] == "Unmatched names"]
+        assert len(alerts) == 1 and "40" in alerts[0][2] and "and 30 more" in alerts[0][2]
+    finally:
+        hh.close()
+
+
+def test_slow_ntfy_does_not_slow_the_build(tmp_path, local):
+    gate = threading.Event()
+
+    def fn(text, opts):
+        return BuildResult("unmatched", faction="Testfaction",
+                           unmatched=[Unresolved("unit", f"Fake {i}", []) for i in range(5)])
+    hh = Harness(tmp_path, fn)
+    hh.app.notifier = Notifier("https://push.example/topic", send=lambda *a: gate.wait(5), log=lambda s: None,
+                               background=True)
+    try:
+        start = time.time()
+        hh.build()
+        assert time.time() - start < 1
+    finally:
+        gate.set()
+        hh.close()
+
+
+def test_crash_alert_has_no_pasted_text(tmp_path, local):
+    def fn(text, opts):
+        raise RuntimeError("Lorem Secret Unit")
+    hh = Harness(tmp_path, fn)
+    try:
+        hh.build()
+        alerts = [s for s in hh.sent if s[1] == "Sheet maker problem"]
+        assert len(alerts) == 1 and "RuntimeError" in alerts[0][2] and "Lorem Secret" not in alerts[0][2]
+    finally:
+        hh.close()
+
+
+def test_cross_site_posts_are_refused(h):
+    assert h.request("POST", "build", {"list": GOOD}, {"Content-Type": "text/plain"})[0] == 415
+    assert h.request("POST", "build", {"list": GOOD}, {"Sec-Fetch-Site": "cross-site"})[0] == 403
+    assert h.request("POST", "build", {"list": GOOD}, {"Origin": "https://evil.example"})[0] == 403
+    assert h.calls == []
+    host = f"127.0.0.1:{h.port}"
+    ok = {"Origin": f"http://{host}", "Sec-Fetch-Site": "same-origin"}
+    assert h.request("POST", "build", {"list": GOOD}, ok)[0] == 200
+    assert h.request("POST", "build", {"list": GOOD}, {"Content-Type": "application/json; charset=utf-8"})[0] == 200
+
+
+def test_fell_back_alert_has_cache_date_and_page_gets_plain_words(tmp_path, local, monkeypatch):
+    monkeypatch.setattr(web, "_cache_date", lambda ref: "2026-12-14")
+
+    def fn(text, opts):
+        msg = "aos-data ref 'x' could not be downloaded (<urlopen error [Errno -2] Name or service not known>); using cache"
+        return ok_result(opts, fell_back=msg, notices=[msg])
+    hh = Harness(tmp_path, fn)
+    try:
+        _, r = hh.build()
+        assert not any("urlopen" in w or "Errno" in w for w in r["warnings"])
+        assert any("out of date" in w for w in r["warnings"])
+        alert = [s for s in hh.sent if s[1] == "aos-data download failed"][0]
+        assert "2026-12-14" in alert[2]
+    finally:
+        hh.close()
+
+
+def test_odd_unicode_is_cleaned(h):
+    raw = ('{"list": "' + "Lorem List 500/2000 pts\\n\\ud800Lorem\\u009b31m\\u2028x" + '", "notes": "\\udfff"}').encode()
+    status, _, body = h.request("POST", "build", raw=raw)
+    assert status == 200
+    text, opts = h.calls[-1]
+    for bad in ("\ud800", "\udfff", "\x9b", "\u2028"):
+        assert bad not in text and bad not in (opts.notes or "")
+
+
+def test_waiting_too_long_for_the_lock_is_busy(tmp_path, local):
+    gate, started = threading.Event(), threading.Event()
+
+    def blocking(text, opts):
+        started.set()
+        gate.wait(10)
+        return ok_result(opts)
+    hh = Harness(tmp_path, blocking, lock_timeout_s=0.3)
+    try:
+        t = threading.Thread(target=hh.build)
+        t.start()
+        started.wait(5)
+        status, r = hh.build()
+        assert status == 503 and "busy" in r["message"]
+    finally:
+        gate.set()
+        hh.close()
+
+
+def test_page_script_is_pinned_by_hash(h):
+    import base64
+    import hashlib
+    import re
+    status, hdrs, body = h.request("GET", "")
+    page = body.decode()
+    script = re.search(r"<script>(.*?)</script>", page, re.S).group(1)
+    digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+    csp = hdrs["Content-Security-Policy"]
+    assert f"script-src 'sha256-{digest}'" in csp and "unsafe-inline" not in csp.split("script-src")[1].split(";")[0]
+
+
+def test_download_link_lets_the_expired_page_show(h):
+    page = h.request("GET", "")[2].decode()
+    assert 'id="r-download"' in page and " download>" not in page and 'download"' not in page.split('id="r-download"')[1][:40]
+
+
+REAL_CACHE = Path.home() / ".cache" / "aos-cheatsheet"
+
+
+@pytest.mark.skipif(not any(REAL_CACHE.glob("aos-data/*/meta.json")), reason="no real aos-data cache")
+def test_end_to_end_with_real_data(tmp_path, monkeypatch):
+    import shutil as _sh
+    from aoscs.fit import find_chrome
+    try:
+        find_chrome()
+    except Exception:
+        pytest.skip("no chromium")
+    if not _sh.which("pdfinfo"):
+        pytest.skip("no pdfinfo")
+    root = Path(__file__).resolve().parent.parent
+    monkeypatch.setenv("AOSCS_CACHE", str(REAL_CACHE))
+    if (root / "local").exists():
+        monkeypatch.setenv("AOSCS_LOCAL", str(root / "local"))
+    hh = Harness(tmp_path, build_fn=web.build.run)
+    try:
+        text = (root / "tests/fixtures/lists/sample-gwapp.txt").read_text()
+        status, r = hh.build({"list": text})
+        assert status == 200 and r["status"] == "ok", r
+        status, hdrs, body = hh.request("GET", r["url"])
+        assert status == 200 and body.startswith(b"%PDF")
+    finally:
+        hh.close()
+
+
+def test_serve_makes_the_process_undumpable(monkeypatch, local):
+    called = []
+    monkeypatch.setattr(web, "_harden_process", lambda: called.append(True))
+
+    class Stub:
+        server_address = ("127.0.0.1", 0)
+
+        def serve_forever(self):
+            pass
+    monkeypatch.setattr(web, "make_server", lambda app, host, port: Stub())
+    monkeypatch.setattr(web, "DataWatch", lambda *a, **k: type("W", (), {"start": lambda self, **kw: None})())
+    web.serve("127.0.0.1", 0, None)
+    assert called == [True]
+
+
+@pytest.mark.skipif(not Path("/proc/self/status").exists(), reason="Linux only")
+def test_harden_process_really_clears_dumpable():
+    import subprocess
+    import sys
+    code = ("import ctypes, aoscs.web as w; w._harden_process(); "
+            "print(ctypes.CDLL(None, use_errno=True).prctl(3, 0, 0, 0, 0))")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                         cwd=Path(__file__).resolve().parent.parent)
+    assert out.stdout.strip() == "0", out.stderr

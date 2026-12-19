@@ -66,9 +66,10 @@ class DataWatch:
         status = check_ref(ref, self.get_json)
         if status.state == "error":
             self._fails += 1
-            if self._fails == FAILS_BEFORE_ALERT:
+            if self._fails >= FAILS_BEFORE_ALERT:
                 self.notifier.alert("aos-data check failing",
-                                    f"Couldn't check aos-data ref {ref!r} {self._fails} times in a row: {status.detail}")
+                                    f"Couldn't check aos-data ref {ref!r} {self._fails} times in a row: {status.detail}",
+                                    key=f"failing:{ref}", wait=True)
             else:
                 self.notifier.note(f"aos-data check for {ref!r} failed: {status.detail}")
             return status
@@ -78,11 +79,13 @@ class DataWatch:
             copy = f"the cached copy from {when}" if when else "no cached copy"
             self.notifier.alert("aos-data ref gone",
                                 f"aos-data ref '{ref}' no longer exists; sheets are being built from {copy}. "
-                                "Set ref in config.toml.", key=f"gone:{ref}")
+                                "Set ref in config.toml.", key=f"gone:{ref}", wait=True)
         elif status.state == "merged" and ref not in self._merged_sent:
-            self._merged_sent.add(ref)
-            self.notifier.alert("aos-data ref merged",
-                                f"aos-data ref '{ref}' looks merged into main; ref in config.toml can move to main.")
+            sent = self.notifier.alert("aos-data ref merged",
+                                       f"aos-data ref '{ref}' looks merged into main; ref in config.toml can move to "
+                                       "main.", wait=True)
+            if sent or not self.notifier.url:   # try again next tick if ntfy didn't take it
+                self._merged_sent.add(ref)
         return status
 
     def start(self, interval_s: float = 86400) -> threading.Thread:

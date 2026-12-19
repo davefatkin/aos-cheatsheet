@@ -232,8 +232,71 @@ def test_weapon_table_headers_share_one_size(tmp_path):
 def test_chrome_flags_block_scripts_and_network(monkeypatch, tmp_path):
     import aoscs.fit as f
     seen = []
-    monkeypatch.setattr(f.subprocess, "run", lambda cmd, **kw: seen.append(cmd))
+    monkeypatch.setattr(f, "_run_group", lambda cmd, timeout: seen.append(cmd))
     f.print_pdf(tmp_path / "a.html", tmp_path / "a.pdf", tmp_path / "chrome")
     for flag in ("--host-resolver-rules=MAP * ~NOTFOUND", "--proxy-server=127.0.0.1:9"):
         assert flag in f.CHROME_FLAGS
     assert all(flag in seen[0] for flag in f.CHROME_FLAGS)
+
+
+def test_chromium_gets_no_secrets_and_its_group_is_killed(monkeypatch, tmp_path):
+    import subprocess
+    import aoscs.fit as f
+    monkeypatch.setenv("NTFY_TOKEN", "tk_secret")
+    monkeypatch.setenv("ACCESS_AUD", "aud")
+    seen = {}
+
+    class Proc:
+        pid, returncode = 1, 0
+
+        def communicate(self, timeout=None):
+            return b"", b""
+
+    def popen(cmd, **kw):
+        seen.update(kw, cmd=cmd)
+        return Proc()
+    monkeypatch.setattr(f.subprocess, "Popen", popen)
+    f.print_pdf(tmp_path / "a.html", tmp_path / "a.pdf", tmp_path / "chrome")
+    assert "NTFY_TOKEN" not in seen["env"] and "ACCESS_AUD" not in seen["env"] and "PATH" in seen["env"]
+    assert seen["start_new_session"] is True
+    assert "--proxy-bypass-list=<-loopback>" in seen["cmd"]
+
+
+def test_chromium_timeout_kills_the_whole_group(monkeypatch, tmp_path):
+    import subprocess
+    import aoscs.fit as f
+    killed = []
+
+    class Proc:
+        pid = 4242
+
+        def communicate(self, timeout=None):
+            if not killed:
+                raise subprocess.TimeoutExpired("chrome", timeout)
+            return b"", b""
+
+        def poll(self):
+            return None
+
+        def wait(self, timeout=None):
+            return -9
+
+    monkeypatch.setattr(f.subprocess, "Popen", lambda *a, **k: Proc())
+    monkeypatch.setattr(f.os, "killpg", lambda pid, sig: killed.append((pid, sig)))
+    with pytest.raises(subprocess.TimeoutExpired):
+        f._run_group(["chrome"], timeout=1)
+    assert killed and killed[0][0] == 4242
+
+
+def test_pdfinfo_has_a_timeout(monkeypatch, tmp_path):
+    import aoscs.fit as f
+    seen = {}
+
+    class R:
+        stdout = "Pages:          2\n"
+
+    def run(cmd, **kw):
+        seen.update(kw)
+        return R()
+    monkeypatch.setattr(f.subprocess, "run", run)
+    assert f.page_count(tmp_path / "x.pdf") == 2 and seen.get("timeout")

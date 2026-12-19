@@ -119,8 +119,11 @@ class BuildResult:
     ref: str = ""
 
 
-def _leave_off(spec: ListSpec, leave_off: list[tuple[str, str]]) -> None:
-    """Drop what the person chose to leave off this sheet. Names not in the list are ignored."""
+def _leave_off(spec: ListSpec, leave_off: list[tuple[str, str]]) -> list[str]:
+    """Drop what the person chose to leave off this sheet, and return the names that were in the list.
+    Names not in the list are ignored."""
+    before = ([u.name for u in spec.units] + [m for r in spec.ror for m in r.members]
+              + [e[0] for u in spec.units for e in u.enhancements] + list(spec.faction_terrain))
     drop = {kind: set() for kind in LEAVE_OFF_KINDS}
     for kind, name in leave_off:
         if kind in drop:
@@ -134,6 +137,12 @@ def _leave_off(spec: ListSpec, leave_off: list[tuple[str, str]]) -> None:
             u.enhancements = [e for e in u.enhancements if normalize(e[0]) not in drop["enhancement"]]
     if drop["terrain"]:
         spec.faction_terrain = [t for t in spec.faction_terrain if normalize(t) not in drop["terrain"]]
+    after = ([u.name for u in spec.units] + [m for r in spec.ror for m in r.members]
+             + [e[0] for u in spec.units for e in u.enhancements] + list(spec.faction_terrain))
+    gone = list(before)
+    for name in after:
+        gone.remove(name)
+    return list(dict.fromkeys(gone))
 
 
 def run(text: str, opts: BuildOptions, *, fetch=source_aosdata.fetch, fit=fit_module.fit) -> BuildResult:
@@ -155,7 +164,7 @@ def run(text: str, opts: BuildOptions, *, fetch=source_aosdata.fetch, fit=fit_mo
     except CatalogError as e:
         result.status, result.errors = "no_faction", [str(e)]
         return result
-    _leave_off(spec, opts.leave_off)
+    result.notices += [f"left off this sheet: {name}" for name in _leave_off(spec, opts.leave_off)]
     aliases = {**load_aliases(ROOT / "aliases.toml"), **load_aliases(_local() / "aliases.toml"),
                **{normalize(k): v for k, v in opts.picks.items()}}
     sources = load_sources(_local() / "sources.toml")

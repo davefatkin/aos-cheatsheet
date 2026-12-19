@@ -19,7 +19,8 @@ import urllib.request
 
 ALG = "RS256"
 MIN_BITS = 2048
-REFETCH_S = 300      # an unknown key id refetches the keys at most this often
+REFETCH_S = 60       # an unknown key id refetches the keys at most this often
+REFRESH_S = 3600     # and the keys are refreshed this often anyway, so a removed key stops being trusted
 EMPTY_RETRY_S = 10   # with no keys at all (start-up, or Cloudflare unreachable), retry at most this often
 TIMEOUT = 10
 SHA256_PREFIX = bytes.fromhex("3031300d060960864801650304020105000420")   # DigestInfo for SHA-256
@@ -74,12 +75,12 @@ class AccessVerifier:
         team, aud = os.environ.get("ACCESS_TEAM_DOMAIN"), os.environ.get("ACCESS_AUD")
         return cls(team, aud) if team and aud else None
 
-    def _refresh(self) -> None:
-        self._fetched_at = self._clock()
+    def _fetch(self) -> dict[str, tuple[int, int]]:
+        """The team's RSA keys by kid; empty if they couldn't be fetched. Runs outside the lock."""
         try:
             data = self._get_json(self.certs_url)
-        except Exception as e:
-            raise AccessError(f"couldn't fetch Access keys ({type(e).__name__})") from None
+        except Exception:
+            return {}
         keys = {}
         for k in data.get("keys", []) if isinstance(data, dict) else []:
             try:
@@ -87,17 +88,26 @@ class AccessVerifier:
                     keys[k["kid"]] = (_int(k["n"]), _int(k["e"]))
             except (AccessError, KeyError, TypeError, ValueError):
                 continue
-        if keys:
-            self._keys = keys
+        return keys
 
     def _key(self, kid: str) -> tuple[int, int]:
         with self._lock:
             now = self._clock()
-            if not self._keys and now - self._fetched_at >= EMPTY_RETRY_S:
-                self._refresh()
-            elif self._keys and kid not in self._keys and now - self._unknown_at >= REFETCH_S:
-                self._unknown_at = now
-                self._refresh()
+            if not self._keys:
+                due = now - self._fetched_at >= EMPTY_RETRY_S
+            else:
+                due = now - self._fetched_at >= REFRESH_S or (
+                    kid not in self._keys and now - self._unknown_at >= REFETCH_S)
+                if kid not in self._keys and due:
+                    self._unknown_at = now
+            if due:
+                self._fetched_at = now
+        if due:
+            keys = self._fetch()
+            if keys:
+                with self._lock:
+                    self._keys = keys       # swap in the whole set: a key Cloudflare removed is dropped
+        with self._lock:
             if kid not in self._keys:
                 raise AccessError("unknown signing key")
             return self._keys[kid]

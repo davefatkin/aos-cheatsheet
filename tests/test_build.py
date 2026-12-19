@@ -150,3 +150,12 @@ def test_pasted_names_reach_the_sheet_escaped(env):
     assert r.status == "ok", r.unmatched
     html = rendered[-1].split("</style>", 1)[1]
     assert "&lt;script&gt;" in html and "<script" not in html and "<iframe" not in html
+
+
+def test_leave_off_says_what_it_left_off(env):
+    run, _, _ = env
+    text = make_list(extra="Nonsense Unit (100)\n")
+    r = run(text, leave_off=[("unit", "Nonsense Unit"), ("unit", "Gone Unit")])
+    assert r.status == "ok"
+    assert "left off this sheet: Nonsense Unit" in r.notices
+    assert not [n for n in r.notices if "Gone Unit" in n]

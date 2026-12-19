@@ -124,3 +124,94 @@ def test_default_log_flushes(monkeypatch, capsys):
     monkeypatch.setattr("builtins.print", lambda *a, **k: calls.append(k))
     Notifier(None).note("x")
     assert calls and calls[0].get("flush") is True
+
+
+def test_failed_send_does_not_use_up_the_window():
+    sent, fail = [], [True]
+
+    def send(*a):
+        if fail[0]:
+            raise OSError("down")
+        sent.append(a)
+    n = Notifier("https://push.example/topic", send=send, log=lambda s: None)
+    assert n.alert("t", "m") is False
+    fail[0] = False
+    assert n.alert("t", "m") is True and len(sent) == 1
+
+
+def test_burst_limit_then_one_held_back_notice():
+    sent, send = recorder()
+    clock = Clock()
+    n = Notifier("https://push.example/topic", send=send, clock=clock, log=lambda s: None)
+    results = [n.alert("t", f"m{i}") for i in range(15)]
+    assert results.count(True) == 10
+    assert len(sent) == 11 and "held back" in sent[-1][2]
+    clock.t = 601
+    assert n.alert("t", "later") is True
+
+
+def test_seen_is_pruned():
+    sent, send = recorder()
+    clock = Clock()
+    n = Notifier("https://push.example/topic", send=send, clock=clock, window_s=10, log=lambda s: None)
+    for i in range(5):
+        n.alert("t", f"m{i}")
+    clock.t = 1000
+    n.alert("t", "new")
+    assert len(n._seen) == 1
+
+
+def test_background_does_not_wait_for_a_slow_server():
+    import threading
+    import time as _t
+    gate, sent = threading.Event(), []
+
+    def slow(*a):
+        gate.wait(5)
+        sent.append(a)
+    n = Notifier("https://push.example/topic", send=slow, log=lambda s: None, background=True)
+    start = _t.time()
+    assert n.alert("t", "m") is True
+    assert _t.time() - start < 0.5
+    gate.set()
+    deadline = _t.time() + 5
+    while not sent and _t.time() < deadline:
+        _t.sleep(0.01)
+    assert len(sent) == 1
+
+
+def test_background_queue_full_drops_and_logs():
+    import threading
+    gate, logs = threading.Event(), []
+    n = Notifier("https://push.example/topic", send=lambda *a: gate.wait(5), log=logs.append, background=True,
+                 max_queue=2, burst=100)
+    for i in range(6):
+        n.alert("t", f"m{i}")
+    gate.set()
+    assert any("dropped" in line for line in logs)
+
+
+def test_wait_sends_now_even_in_background_mode():
+    sent, send = recorder()
+    n = Notifier("https://push.example/topic", send=send, log=lambda s: None, background=True)
+    assert n.alert("t", "m", wait=True) is True and len(sent) == 1
+
+
+def test_from_env_sends_in_background(monkeypatch):
+    monkeypatch.setenv("NTFY_URL", "https://push.example/topic")
+    assert Notifier.from_env().background is True
+
+
+def test_odd_unicode_is_safe_to_log():
+    logs = []
+    n = Notifier(None, log=logs.append)
+    n.alert("t", "a\ud800b\x9b[31mc\u2028d\x85e")
+    n.note("x\ud800")
+    assert all(s.encode("utf-8") for s in logs)
+    assert not any(ch in "".join(logs) for ch in ("\x9b", "\u2028", "\x85"))
+
+
+def test_default_print_survives_unencodable_text(capsys):
+    from aoscs.notify import _print
+    _print("a\ud800b")
+    assert "a" in capsys.readouterr().out

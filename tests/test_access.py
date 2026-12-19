@@ -181,3 +181,17 @@ def test_from_env(monkeypatch):
     assert AccessVerifier.from_env() is None
     monkeypatch.setenv("ACCESS_AUD", AUD)
     assert isinstance(AccessVerifier.from_env(), AccessVerifier)
+
+
+def test_keys_refresh_hourly_and_rotation_is_not_starved():
+    calls = []
+    t = {"now": NOW}
+    v = verifier(jwks(("k1", N2048)), calls=calls, clock=lambda: t["now"])
+    v.verify(sign(HEADER, claims()))
+    t["now"] += 3601
+    v.verify(sign(HEADER, claims(exp=NOW + 4000, iat=NOW + 3590, nbf=NOW + 3590)))
+    assert len(calls) == 2           # the hourly refresh
+    t["now"] += 61
+    with pytest.raises(AccessError):
+        v.verify(sign({"alg": "RS256", "kid": "zz"}, claims(exp=NOW + 9000)))
+    assert len(calls) == 3           # unknown kid after 60 s may refetch

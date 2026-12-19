@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import re
+import signal
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -58,16 +59,43 @@ def find_chrome() -> Path:
 CHROME_FLAGS = ["--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--no-pdf-header-footer",
                 "--disable-extensions", "--no-first-run",
                 "--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND",
-                "--proxy-server=127.0.0.1:9"]
+                "--proxy-server=127.0.0.1:9", "--proxy-bypass-list=<-loopback>"]
+# Only what Chromium and poppler need; never pass on secrets such as an ntfy token.
+CHILD_ENV = ("PATH", "HOME", "LANG", "LC_ALL", "TZ", "TMPDIR", "FONTCONFIG_PATH", "XDG_CACHE_HOME",
+             "XDG_CONFIG_HOME")
+
+
+def _child_env() -> dict[str, str]:
+    return {k: v for k in CHILD_ENV if (v := os.environ.get(k))}
+
+
+def _run_group(cmd: list[str], timeout: float) -> str:
+    """Run cmd in its own process group with a clean environment; on timeout kill the whole group, so no
+    Chromium helper processes are left behind."""
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
+                         env=_child_env())
+    try:
+        out, err = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        p.communicate()
+        raise
+    if p.returncode:
+        raise subprocess.CalledProcessError(p.returncode, cmd, out, err)
+    return out.decode("utf-8", "replace")
 
 
 def print_pdf(html_path: Path, pdf_path: Path, chrome: Path) -> None:
-    subprocess.run([str(chrome), *CHROME_FLAGS, f"--print-to-pdf={pdf_path}", Path(html_path).resolve().as_uri()],
-                   check=True, capture_output=True, timeout=120)
+    _run_group([str(chrome), *CHROME_FLAGS, f"--print-to-pdf={pdf_path}", Path(html_path).resolve().as_uri()],
+               timeout=120)
 
 
 def page_count(pdf: Path) -> int:
-    out = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, check=True, timeout=30,
+                         env=_child_env()).stdout
     return int(re.search(r"^Pages:\s+(\d+)", out, re.M).group(1))
 
 

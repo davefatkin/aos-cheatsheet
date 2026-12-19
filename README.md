@@ -130,14 +130,20 @@ services:
     image: ghcr.io/davefatkin/aos-cheatsheet
     command: ["serve", "--host", "0.0.0.0", "--port", "8080"]
     user: "1000:1000"
+    init: true
     read_only: true
-    tmpfs: [/tmp]
+    tmpfs: ["/tmp:size=256m,nosuid,nodev"]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
+    mem_limit: 768m
+    pids_limit: 256
     env_file: [./cheatsheet.env]
     volumes:
-      - ./cheatsheet-data:/data
+      - ./cheatsheet-data:/data:ro
+      - ./cheatsheet-data/.cache/aos-data:/data/.cache/aos-data
 ```
+
+The rule files are mounted read-only; only the aos-data download folder is writable, and it has to exist before the first start.
 
 Put it behind your reverse proxy rather than publishing the port. Sheets are kept for an hour, each person can make 20 in ten minutes, and pasted lists are capped at a size no real export comes near.
 

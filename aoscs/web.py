@@ -5,6 +5,8 @@ every request's Access token is checked here too), or run it only where you trus
 """
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import re
 import secrets
@@ -35,11 +37,18 @@ RATE_BUILDS, RATE_WINDOW_S = 20, 600
 MAX_IN_FLIGHT = 4                  # one building, three waiting
 SOCKET_TIMEOUT_S = 30
 # The page puts everything from the server in with textContent; this policy is the second line.
-PAGE_CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; "
+PAGE_CSP = ("default-src 'none'; script-src {script}; style-src 'unsafe-inline'; connect-src 'self'; "
             "frame-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
+MAX_UNMATCHED = 30                 # more than this and it isn't a list with a few typos
+ALERT_NAMES = 10                   # names listed in one unmatched alert; the rest are counted
+LOCK_WAIT_S = 60                   # past this the edge gives up anyway
 _TOKEN = re.compile(r"^[A-Za-z0-9_-]{16}$")
 
 NOT_A_LIST = "That didn't look like a list export."
+EMPTY = "Paste your list export first."
+TOO_MANY_UNMATCHED = ("A lot of names in this list didn't match the rules data. Check that it's an Age of Sigmar "
+                      "list export from the app or Sigdex.")
+STALE_DATA = "The rules data couldn't be updated just now, so this sheet may be a little out of date."
 TOO_MUCH = "That's too much text. Paste just the list export."
 NO_FACTION = ("Couldn't tell which faction this list is. Paste the whole export, "
               "starting from the list name line at the top.")
@@ -63,7 +72,7 @@ class Reject(Exception):
 def _clean(s: str) -> str:
     """Line breaks become \\n; NUL and other control characters (except tab and newline) are dropped."""
     s = s.replace("\r\n", "\n").replace("\r", "\n")
-    return re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", s)
+    return re.sub("[\x00-\x08\x0b-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]", "", s)
 
 
 def _short(s: str, limit: int = MAX_ITEM_CHARS) -> str:
@@ -88,6 +97,8 @@ def validate(payload) -> dict:
     if len(text) > MAX_LIST_CHARS or len(notes) > MAX_NOTES or len(picks) > MAX_ITEMS or len(leave_off) > MAX_ITEMS:
         raise Reject(200, TOO_MUCH)
     text = _clean(text)
+    if not text.strip():
+        raise Reject(200, EMPTY)
     lines = text.split("\n")
     if len(lines) > MAX_LIST_LINES or any(len(line) > MAX_LINE_CHARS for line in lines):
         raise Reject(200, TOO_MUCH)
@@ -102,12 +113,14 @@ def core_available() -> bool:
 
 class App:
     def __init__(self, *, build_fn=build.run, notifier: Notifier | None = None, verifier: AccessVerifier | None = None,
-                 workdir: Path | None = None, keep_s: float = 3600, sheets_alerts: bool = False, clock=time.time):
+                 workdir: Path | None = None, keep_s: float = 3600, sheets_alerts: bool = False, clock=time.time,
+                 lock_timeout_s: float = LOCK_WAIT_S):
         self.build_fn, self.verifier = build_fn, verifier
         self.notifier = notifier or Notifier(None)
         self.workdir = Path(workdir or tempfile.mkdtemp(prefix="aoscs-web-"))
         self.workdir.mkdir(parents=True, exist_ok=True)
         self.keep_s, self.sheets_alerts, self.clock = keep_s, sheets_alerts, clock
+        self.lock_timeout_s = lock_timeout_s
         self.sheets: dict[str, tuple[Path, float]] = {}
         self.in_flight = 0
         self._recent: dict[str, deque] = {}
@@ -161,8 +174,12 @@ class App:
                 return 503, {"status": "problem", "fixable": True, "message": BUSY}
             self.in_flight += 1
         try:
-            with self._build_lock:
+            if not self._build_lock.acquire(timeout=self.lock_timeout_s):
+                return 503, {"status": "problem", "fixable": True, "message": BUSY}
+            try:
                 return 200, self._build(req, who)
+            finally:
+                self._build_lock.release()
         finally:
             with self._state:
                 self.in_flight -= 1
@@ -177,11 +194,13 @@ class App:
             r = self.build_fn(req["list"], opts)
         except Exception as e:
             self.notifier.note("build crashed: " + traceback.format_exc())
-            self.notifier.alert("Sheet maker problem", f"build crashed: {type(e).__name__}: {e}")
+            self.notifier.alert("Sheet maker problem", f"build crashed: {type(e).__name__} (details in the log)")
             shutil.rmtree(self.workdir / token, ignore_errors=True)
             return {"status": "problem", "fixable": False, "message": OUR_SIDE}
         if r.fell_back:
-            self.notifier.alert("aos-data download failed", r.fell_back, key=f"fallback:{r.ref}")
+            when = _cache_date(r.ref) or "unknown"
+            self.notifier.alert("aos-data download failed", f"{r.fell_back} (cached copy from {when})",
+                                key=f"fallback:{r.ref}")
         if r.status == "no_faction":
             return {"status": "problem", "fixable": True, "message": NO_FACTION}
         if r.status in ("overrides", "no_data"):
@@ -189,15 +208,17 @@ class App:
             self.notifier.alert("Sheet maker problem", f"{r.status}: {first}")
             return {"status": "problem", "fixable": False, "message": OUR_SIDE}
         if r.status == "unmatched":
-            items = []
+            items, lines = [], []
             for u in r.unmatched:
                 ambiguous = any(c.startswith("ambiguous:") for c in u.candidates)
                 candidates = [] if ambiguous else list(u.candidates)
                 items.append({"kind": u.kind, "name": u.name, "candidates": candidates,
                               "can_leave_off": u.kind in LEAVE_OFF_KINDS, "ambiguous": ambiguous})
-                self.notifier.alert("Unmatched name", f"{r.faction} {u.kind}: {u.name} "
-                                    f"(close: {', '.join(candidates) or 'none'})",
-                                    key=f"unmatched:{r.faction}:{u.kind}:{u.name}")
+                close = "two texts in the data" if ambiguous else f"close: {', '.join(candidates) or 'none'}"
+                lines.append(f"{u.kind}: {u.name} ({close})")
+            self._alert_unmatched(r.faction, lines)
+            if len(items) > MAX_UNMATCHED:
+                return {"status": "problem", "fixable": True, "message": TOO_MANY_UNMATCHED}
             return {"status": "unmatched", "items": items}
         f = r.fitted
         with self._state:
@@ -214,17 +235,31 @@ class App:
         if self.sheets_alerts:
             self.notifier.alert("Sheet made", f"{r.name}, {r.faction}, {f.pages} pages"
                                 + (f" by {who}" if who else ""), dedupe=False)
-        warnings = r.notices + [w for w in r.warnings if "core-rules.md" not in w]
+        notices = [n for n in r.notices if n != r.fell_back] + ([STALE_DATA] if r.fell_back else [])
+        warnings = notices + [w for w in r.warnings if "core-rules.md" not in w]
         return {"status": "ok", "url": f"pdf/{token}/{Path(f.pdf).name}", "name": r.name, "faction": r.faction,
                 "pages": f.pages, "columns": f.columns, "font": f.font_pt, "overflow": f.overflow,
                 "warnings": warnings, "offer": offer}
 
+    def _alert_unmatched(self, faction: str, lines: list[str]) -> None:
+        """One alert per build, however many names; the same set within the hour is sent once."""
+        shown = lines[:ALERT_NAMES]
+        more = len(lines) - len(shown)
+        message = f"{len(lines)} unmatched in {faction}: " + "; ".join(shown) + (f"; and {more} more" if more else "")
+        key = "unmatched:" + hashlib.sha256("\n".join(sorted(lines)).encode("utf-8", "replace")).hexdigest()
+        self.notifier.alert("Unmatched names", message, key=key)
+
     # --- the page ------------------------------------------------------------
 
-    def page(self) -> str:
+    def page(self) -> tuple[str, str]:
+        """The page and its Content-Security-Policy, which allows only this page's own script, by hash."""
         checked = " checked" if _config().get("core", True) else ""
         box = CORE_BOX.format(checked=checked) if core_available() else ""
-        return PAGE_PATH.read_text().replace("{{CORE_BOX}}", box)
+        html = PAGE_PATH.read_text().replace("{{CORE_BOX}}", box)
+        scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+        hashes = " ".join("'sha256-" + base64.b64encode(hashlib.sha256(js.encode()).digest()).decode() + "'"
+                          for js in scripts) or "'none'"
+        return html, PAGE_CSP.format(script=hashes)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -263,7 +298,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             return True, self._who()
         except Exception as e:   # any failure to verify denies
-            self.app.notifier.note(f"access denied: {type(e).__name__}: {e!r} from {self.client_address[0]}")
+            self.app.notifier.note(f"access denied: {type(e).__name__}: {str(e)[:200]} "
+                                   f"(Cf-Connecting-IP, unverified: {str(self.headers.get('Cf-Connecting-IP'))[:64]})")
             self._send(403, DENIED_PAGE.encode(), "text/html; charset=utf-8")
             return False, None
 
@@ -277,8 +313,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self.app.sweep()
             if path == "/":
-                return self._send(200, self.app.page().encode(), "text/html; charset=utf-8",
-                                  {"Content-Security-Policy": PAGE_CSP, "X-Frame-Options": "SAMEORIGIN"})
+                html, csp = self.app.page()
+                return self._send(200, html.encode(), "text/html; charset=utf-8",
+                                  {"Content-Security-Policy": csp, "X-Frame-Options": "SAMEORIGIN"})
             parts = path.split("/")
             if len(parts) == 4 and parts[1] == "pdf" and (pdf := self.app.sheet(parts[2], parts[3])):
                 disp = "attachment" if query == "dl=1" else "inline"
@@ -302,6 +339,9 @@ class Handler(BaseHTTPRequestHandler):
             ok, who = self._guard()
             if not ok:
                 return
+            if refusal := self._cross_site():
+                self.close_connection = True
+                return self._json(refusal, {"status": "problem", "fixable": False, "message": NOT_A_LIST})
             self.app.sweep()
             try:
                 n = int(self.headers.get("Content-Length", ""))
@@ -324,6 +364,20 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             self.app.notifier.note("POST failed: " + traceback.format_exc())
             self._json(500, {"status": "problem", "fixable": False, "message": OUR_SIDE})
+
+    def _cross_site(self) -> int | None:
+        """Refuse what another site could make a signed-in browser send: anything but JSON from this origin.
+        Requiring application/json forces a CORS preflight, which this server never answers."""
+        ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if ctype != "application/json":
+            return 415
+        site = self.headers.get("Sec-Fetch-Site")
+        if site is not None and site != "same-origin":
+            return 403
+        origin, host = self.headers.get("Origin"), self.headers.get("Host", "")
+        if origin is not None and origin not in (f"https://{host}", f"http://{host}"):
+            return 403
+        return None
 
     def log_message(self, fmt, *args):
         self.app.notifier.note(f"{self.client_address[0]} {fmt % args}")
@@ -350,8 +404,19 @@ def _cache_date(ref: str) -> str | None:
     return data.get("date") or data.get("fetched")
 
 
+def _harden_process() -> None:
+    """Mark this process undumpable (Linux), so its memory and /proc/<pid>/environ, which hold the ntfy
+    token, can't be read by Chromium or anything else running as the same user."""
+    try:
+        import ctypes
+        ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0)   # PR_SET_DUMPABLE, 0
+    except (OSError, AttributeError):
+        pass
+
+
 def serve(host: str = "127.0.0.1", port: int = 8080, verifier: AccessVerifier | None = None) -> None:
     import os
+    _harden_process()
     notifier = Notifier.from_env()
     app = App(notifier=notifier, verifier=verifier, sheets_alerts=os.environ.get("NTFY_SHEETS") == "1")
     DataWatch(notifier, lambda: _config().get("ref", "main"), _cache_date).start()
