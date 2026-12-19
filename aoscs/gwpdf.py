@@ -7,12 +7,13 @@ import re
 import subprocess
 import tomllib
 import urllib.request
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from datetime import date
 from pathlib import Path
 
 from aoscs.model import ListSpec
-from aoscs.resolve import normalize
+from aoscs.resolve import _Matcher, normalize
 
 TYPES = ("core", "profiles", "errata", "faction", "tactic", "universal")
 
@@ -217,18 +218,26 @@ def parse_profiles(layout_text: str, faction: str) -> dict[str, int]:
     return out
 
 
-def points_warnings(spec: ListSpec, profiles: dict[str, int], aliases: dict[str, str]) -> list[str]:
-    by_norm = {normalize(k): v for k, v in profiles.items()}
-    reverse = {normalize(v): k for k, v in aliases.items()}  # data name -> GW (normalized) name
+def match_profiles(spec: ListSpec, profiles: dict[str, int], unit_names: Iterable[str],
+                   aliases: dict[str, str]) -> list[tuple[str | None, str | None]]:
+    """Each listed unit's data name and Battle Profiles name. Both sides are matched to the data's
+    names the way the list itself is, so app spellings, aliases, and Scourge of Aqshy prefixes agree."""
+    m = _Matcher(list(unit_names), aliases)
+    by_data: dict[str, str] = {}
+    for name in profiles:
+        if data := m.find(name):
+            by_data.setdefault(data, name)
+    return [(data, by_data.get(data)) if (data := m.find(u.name)) else (None, None) for u in spec.units]
+
+
+def points_warnings(spec: ListSpec, profiles: dict[str, int],
+                    matches: list[tuple[str | None, str | None]]) -> list[str]:
     out = []
-    for u in spec.units:
-        n = normalize(u.name)
-        base = by_norm.get(n)
-        if base is None and n in reverse:
-            base = by_norm.get(reverse[n])
-        if base is None:
+    for u, (_data, name) in zip(spec.units, matches):
+        if name is None:
             out.append(f"{u.name}: no Battle Profiles entry")
             continue
+        base = profiles[name]
         mult = 2 if u.reinforced else 1
         enh = sum(c or 0 for _, c in u.enhancements)   # parse_export folds them in for every app
         expected = base * mult + enh
@@ -316,21 +325,12 @@ def source_text(sid: str, cache: Path) -> str:
     return p.read_text()
 
 
-def gw_names(spec: ListSpec, profiles: dict[str, int], aliases: dict[str, str]) -> None:
-    """Show GW's unit names, as Battle Profiles spells them, when the export used the data's names (Sigdex)."""
-    by_norm = {normalize(k): k for k in profiles}
-    gw_for: dict[str, list[str]] = {}   # data name -> GW names aliased to it (normalized)
-    for gw, data in aliases.items():
-        gw_for.setdefault(normalize(data), []).append(gw)
-    for u in spec.units:
-        n = normalize(u.name)
-        if n in by_norm:
-            u.name = by_norm[n]
-            continue
-        for gw in gw_for.get(n, []):
-            if gw in by_norm:
-                u.name = by_norm[gw]
-                break
+def gw_names(spec: ListSpec, matches: list[tuple[str | None, str | None]]) -> None:
+    """Show GW's unit names, as Battle Profiles spells them, when the export used the data's names (Sigdex).
+    A name the app wrote its own way is already GW's and stays."""
+    for u, (data, name) in zip(spec.units, matches):
+        if name and data and normalize(u.name) == normalize(data):
+            u.name = name
 
 
 def current_profiles(sources: list[Source]) -> Source | None:
