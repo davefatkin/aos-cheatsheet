@@ -34,6 +34,9 @@ MAX_ITEMS, MAX_ITEM_CHARS = 50, 200
 RATE_BUILDS, RATE_WINDOW_S = 20, 600
 MAX_IN_FLIGHT = 4                  # one building, three waiting
 SOCKET_TIMEOUT_S = 30
+# The page puts everything from the server in with textContent; this policy is the second line.
+PAGE_CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; "
+            "frame-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
 _TOKEN = re.compile(r"^[A-Za-z0-9_-]{16}$")
 
 NOT_A_LIST = "That didn't look like a list export."
@@ -274,12 +277,17 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self.app.sweep()
             if path == "/":
-                return self._send(200, self.app.page().encode(), "text/html; charset=utf-8")
+                return self._send(200, self.app.page().encode(), "text/html; charset=utf-8",
+                                  {"Content-Security-Policy": PAGE_CSP, "X-Frame-Options": "SAMEORIGIN"})
             parts = path.split("/")
             if len(parts) == 4 and parts[1] == "pdf" and (pdf := self.app.sheet(parts[2], parts[3])):
                 disp = "attachment" if query == "dl=1" else "inline"
                 return self._send(200, pdf.read_bytes(), "application/pdf",
-                                  {"Content-Disposition": f'{disp}; filename="{pdf.name}"'})
+                                  {"Content-Disposition": f'{disp}; filename="{pdf.name}"',
+                                   # Chrome won't show a sandboxed PDF, so limit framing instead; the PDF is
+                                   # printed by our own Chromium from a page that can't run scripts
+                                   "Content-Security-Policy": "frame-ancestors 'self'",
+                                   "X-Frame-Options": "SAMEORIGIN"})
             if len(parts) >= 2 and parts[1] == "pdf":
                 return self._send(404, EXPIRED_PAGE.encode(), "text/html; charset=utf-8")
             self._send(404, b"Not found", "text/plain; charset=utf-8")

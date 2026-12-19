@@ -406,3 +406,34 @@ def test_serve_command_parses(capsys):
     with pytest.raises(SystemExit) as e:
         cli.main(["serve", "--help"])
     assert e.value.code == 0 and "--port" in capsys.readouterr().out
+
+
+PAGE_CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; "
+            "frame-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
+
+
+def test_page_is_relative_and_has_footer(h):
+    status, hdrs, body = h.request("GET", "")
+    page = body.decode()
+    assert 'fetch("build"' in page
+    assert "For your own games. Please don't post the sheets online." in page
+    assert '"/build' not in page and '"/pdf/' not in page and "'/build" not in page
+
+
+def test_page_has_no_html_sinks(h):
+    status, hdrs, body = h.request("GET", "")
+    page = body.decode()
+    for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"):
+        assert sink not in page, sink
+    assert hdrs["Content-Security-Policy"] == PAGE_CSP
+
+
+def test_page_limits_match_the_server(h):
+    page = h.request("GET", "")[2].decode()
+    assert f'maxlength="{web.MAX_LIST_CHARS}"' in page and f'maxlength="{web.MAX_NOTES}"' in page
+
+
+def test_pdf_framing_headers(h):
+    _, r = h.build()
+    hdrs = h.request("GET", r["url"])[1]
+    assert hdrs["X-Frame-Options"] == "SAMEORIGIN" and hdrs["Content-Security-Policy"] == "frame-ancestors 'self'"
