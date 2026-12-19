@@ -1,6 +1,6 @@
 # aos-cheatsheet
 
-Makes a printable cheat sheet for an Age of Sigmar army list. Give it the export from the Warhammer Age of Sigmar app or Sigdex and it builds a PDF that fits on one sheet of paper, printed on both sides.
+Makes a printable cheat sheet for an Age of Sigmar army list. Give it the export from the Warhammer Age of Sigmar app, Sigdex, New Recruit, or War Nexus and it builds a PDF that fits on one sheet of paper, printed on both sides.
 
 The sheet has:
 
