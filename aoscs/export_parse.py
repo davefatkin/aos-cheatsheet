@@ -24,6 +24,7 @@ _TACTICS = re.compile(r"^Battle Tactics?(?: Cards?)?\s*[:-]\s*(.+)$")
 _COST_SUFFIX = re.compile(r"\s*\(\d+(?: Points| pts)?\)$")
 _SEPARATOR = re.compile(r"^(?:-{3,}|`{3,}|={3,})$")
 _IGNORED = re.compile(r"^(?:Wounds|Auxiliaries): ?\d+(?: \(\+\d+ Points\))?$")
+FOLDS_ENHANCEMENTS = {"gw", "newrecruit"}   # apps whose unit points already include enhancement costs
 _INVISIBLE = re.compile("[\u200b-\u200f\u2060-\u2064\ufeff]")
 _BULLETS = ("•", "*")
 
@@ -190,6 +191,10 @@ def parse_export(text: str, known: dict[str, set[str]] | None = None) -> ListSpe
 
     _assign_free_lines(spec, free, known, known_norm, aor_next)
     spec.app_version = " | ".join(version)
+    if spec.app not in FOLDS_ENHANCEMENTS:   # so a unit's points mean the same thing whichever app made the list
+        for u in spec.units:
+            if u.points is not None:
+                u.points += sum(c or 0 for _, c in u.enhancements)
     return spec
 
 
