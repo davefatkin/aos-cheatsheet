@@ -682,3 +682,10 @@ def test_intro_names_every_export_we_read(h):
 def test_result_offers_download_not_open_pdf(h):
     page = h.request("GET", "")[2].decode()
     assert 'id="r-download"' in page and "r-open" not in page and "Open PDF" not in page
+
+
+def test_notes_counter_and_cut_paste_message(h):
+    page = h.request("GET", "")[2].decode()
+    assert 'id="notes-count"' in page and "0 / 2,000" in page
+    assert 'id="notes-cut"' in page and 'id="list-cut"' in page
+    assert "was left out" in page

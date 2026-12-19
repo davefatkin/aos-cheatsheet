@@ -64,6 +64,9 @@ legend { font-weight: 600; padding: 0; margin-bottom: .5em; }
 details { margin-top: 1.2em; }
 summary { cursor: pointer; color: var(--muted); }
 details textarea { margin-top: .6em; }
+.count { margin: .35em 0 0; color: var(--muted); font-size: .85rem; text-align: right; }
+.count.near { color: var(--warn); font-weight: 600; }
+.cut { margin: .35em 0 0; color: var(--warn); font-size: .9rem; }
 .actions { margin-top: 1.8em; display: flex; align-items: center; gap: 1em; flex-wrap: wrap; }
 button, a.button {
   font: 600 1rem var(--sans); border: 0; border-radius: 2px; padding: .8em 1.4em; cursor: pointer;
@@ -109,6 +112,7 @@ select { font: 15px var(--sans); padding: .45em .5em; border: 1px solid var(--ru
   <form id="form" novalidate>
     <label class="big" for="list">Your list export</label>
     <textarea id="list" maxlength="20000" spellcheck="false" autocomplete="off" placeholder="Open your list in your app, choose Export (or Copy), and paste it here. Start from the list name line at the top."></textarea>
+    <p class="cut" id="list-cut" role="status" hidden></p>
     <fieldset>
       <legend>Include</legend>
       <div class="checks">
@@ -121,6 +125,8 @@ select { font: 15px var(--sans); padding: .45em .5em; border: 1px solid var(--ru
       <summary>Add a notes box</summary>
       <label class="big" for="notes" hidden>Notes</label>
       <textarea id="notes" maxlength="2000" aria-label="Notes" placeholder="Deployment reminders, matchup notes, anything you want on the sheet."></textarea>
+      <p class="count" id="notes-count" aria-live="polite">0 / 2,000</p>
+      <p class="cut" id="notes-cut" role="status" hidden></p>
     </details>
     <div id="fixes" hidden>
       <p class="err">Some names in your list didn't match the rules data. Pick the right one for each, then make the sheet again.</p>
@@ -285,6 +291,31 @@ async function submit() {
     $("status").hidden = true;
   }
 }
+
+// The boxes have a maxlength, which quietly drops the end of a long paste; say so instead.
+function watchLength(box, cut, count) {
+  const max = box.maxLength;
+  const fmt = n => n.toLocaleString("en-US");
+  const update = () => {
+    if (count) {
+      count.textContent = fmt(box.value.length) + " / " + fmt(max);
+      count.classList.toggle("near", box.value.length >= max * 0.9);
+    }
+    if (box.value.length < max) cut.hidden = true;
+  };
+  box.addEventListener("paste", ev => {
+    const pasted = (ev.clipboardData || window.clipboardData).getData("text");
+    const room = max - (box.value.length - (box.selectionEnd - box.selectionStart));
+    if (pasted.length > room) {
+      cut.textContent = "Only the first " + fmt(max) + " characters fit, so the end of what you pasted was left out.";
+      cut.hidden = false;
+    }
+  });
+  box.addEventListener("input", update);
+  update();
+}
+watchLength($("notes"), $("notes-cut"), $("notes-count"));
+watchLength($("list"), $("list-cut"), null);
 
 $("form").addEventListener("submit", ev => { ev.preventDefault(); submit(); });
 $("r-back").addEventListener("click", () => show("form"));
