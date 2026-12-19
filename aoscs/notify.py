@@ -39,6 +39,10 @@ class Notifier:
     def from_env(cls) -> "Notifier":
         return cls(os.environ.get("NTFY_URL"), os.environ.get("NTFY_TOKEN"))
 
+    def note(self, text: str) -> None:
+        """Log a line without alerting; control characters are escaped."""
+        self._log(_one_line(text))
+
     def alert(self, title: str, message: str, *, key: str | None = None, dedupe: bool = True) -> bool:
         title = _one_line(title)
         self._log(f"alert: {title}: {_one_line(message)}")

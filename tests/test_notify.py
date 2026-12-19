@@ -111,3 +111,9 @@ def test_from_env(monkeypatch):
     monkeypatch.setenv("NTFY_TOKEN", "tk_y")
     n = Notifier.from_env()
     assert (n.url, n.token) == ("https://push.example/topic", "tk_y")
+
+
+def test_note_logs_one_line_without_alerting():
+    logs, sent = [], []
+    Notifier("https://push.example/topic", send=lambda *a: sent.append(a), log=logs.append).note("a\nb")
+    assert logs == ["a\\nb"] and sent == []
