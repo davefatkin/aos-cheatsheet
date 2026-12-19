@@ -698,3 +698,23 @@ def test_footer_shows_version_and_repo(h):
     assert f"aos-cheatsheet {aoscs.__version__}" in foot
     assert 'href="https://github.com/davefatkin/aos-cheatsheet"' in foot and 'rel="noopener noreferrer"' in foot
     assert "{{VERSION}}" not in page
+
+
+def test_override_housekeeping_stays_off_club_sheets(tmp_path, local):
+    notes = ["override target enhancement:Lorem Artefact not in this list",
+             "override overrides.toml #2: hand-typed, not checked against a PDF (marked ‡)",
+             "override overrides.toml #3 matches data; delete it"]
+
+    def fn(text, opts):
+        return ok_result(opts, warnings=notes + ["Lorem Unit: export 100 vs Battle Profiles 110 (110)"],
+                         override_notes=notes)
+    hh = Harness(tmp_path, fn)
+    try:
+        _, r = hh.build()
+        assert r["warnings"] == ["Lorem Unit: export 100 vs Battle Profiles 110 (110)"]
+        alerts = [s for s in hh.sent if s[1] == "Override needs attention"]
+        assert len(alerts) == 1 and "matches data" in alerts[0][2]
+        hh.build()
+        assert len([s for s in hh.sent if s[1] == "Override needs attention"]) == 1   # once an hour
+    finally:
+        hh.close()

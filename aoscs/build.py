@@ -116,6 +116,7 @@ class BuildResult:
     faction: str = ""
     largest: list[tuple[str, int]] = field(default_factory=list)
     fell_back: str | None = None   # the fetch warning, when aos-data fell back to the cache
+    override_notes: list[str] = field(default_factory=list)  # also in warnings; for whoever maintains overrides
     ref: str = ""
 
 
@@ -181,8 +182,9 @@ def run(text: str, opts: BuildOptions, *, fetch=source_aosdata.fetch, fit=fit_mo
     if errors:
         result.status, result.errors = "overrides", errors
         return result
-    army, warns = apply(army, load_overrides(_local() / "overrides.toml"))
-    warns = army.warnings + warns
+    army, override_notes = apply(army, load_overrides(_local() / "overrides.toml"))
+    result.override_notes = override_notes
+    warns = army.warnings + override_notes
     if prof:
         warns += points_warnings(spec, prof[1], matches)
     core = load_core_rules(_local() / "core-rules.md")

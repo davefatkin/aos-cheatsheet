@@ -51,6 +51,8 @@ NOT_A_LIST = "That didn't look like a list export."
 EMPTY = "Paste your list export first."
 TOO_MANY_UNMATCHED = ("A lot of names in this list didn't match the rules data. Check that it's an Age of Sigmar "
                       "list export from the Age of Sigmar app, Sigdex, New Recruit, or War Nexus.")
+# Override notes that are normal with one shared overrides file: most lists don't use most overrides.
+QUIET_OVERRIDE_NOTES = ("not in this list", "hand-typed, not checked")
 STALE_DATA = "The rules data couldn't be updated just now, so this sheet may be a little out of date."
 TOO_MUCH = "That's too much text. Paste just the list export."
 NO_FACTION = ("Couldn't tell which faction this list is. Paste the whole export, "
@@ -239,8 +241,12 @@ class App:
         if self.sheets_alerts:
             self.notifier.alert("Sheet made", f"{r.name}, {r.faction}, {f.pages} pages"
                                 + (f" by {who}" if who else ""), dedupe=False, limited=True)
+        for note in r.override_notes:   # housekeeping for whoever keeps the rules, never for club members
+            if not any(quiet in note for quiet in QUIET_OVERRIDE_NOTES):
+                self.notifier.alert("Override needs attention", note, key="override:" + note)
+        hidden = set(r.override_notes)
         notices = [n for n in r.notices if n != r.fell_back] + ([STALE_DATA] if r.fell_back else [])
-        warnings = notices + [w for w in r.warnings if "core-rules.md" not in w]
+        warnings = notices + [w for w in r.warnings if "core-rules.md" not in w and w not in hidden]
         return {"status": "ok", "url": f"pdf/{token}/{Path(f.pdf).name}", "name": r.name, "faction": r.faction,
                 "pages": f.pages, "columns": f.columns, "font": f.font_pt, "overflow": f.overflow,
                 "warnings": warnings, "offer": offer}
