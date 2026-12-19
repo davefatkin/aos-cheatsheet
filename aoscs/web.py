@@ -8,11 +8,14 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import re
 import secrets
+import signal
 import shutil
 import tempfile
 import threading
+import sys
 import time
 import traceback
 from collections import deque
@@ -179,6 +182,7 @@ class App:
             try:
                 return 200, self._build(req, who)
             finally:
+                _reap_orphans()   # while the lock is held no build is waiting on a child of its own
                 self._build_lock.release()
         finally:
             with self._state:
@@ -234,7 +238,7 @@ class App:
                 offer.append({"option": "core", "label": OFFER_LABELS["core"]})
         if self.sheets_alerts:
             self.notifier.alert("Sheet made", f"{r.name}, {r.faction}, {f.pages} pages"
-                                + (f" by {who}" if who else ""), dedupe=False)
+                                + (f" by {who}" if who else ""), dedupe=False, limited=True)
         notices = [n for n in r.notices if n != r.fell_back] + ([STALE_DATA] if r.fell_back else [])
         warnings = notices + [w for w in r.warnings if "core-rules.md" not in w]
         return {"status": "ok", "url": f"pdf/{token}/{Path(f.pdf).name}", "name": r.name, "faction": r.faction,
@@ -247,7 +251,7 @@ class App:
         more = len(lines) - len(shown)
         message = f"{len(lines)} unmatched in {faction}: " + "; ".join(shown) + (f"; and {more} more" if more else "")
         key = "unmatched:" + hashlib.sha256("\n".join(sorted(lines)).encode("utf-8", "replace")).hexdigest()
-        self.notifier.alert("Unmatched names", message, key=key)
+        self.notifier.alert("Unmatched names", message, key=key, limited=True)
 
     # --- the page ------------------------------------------------------------
 
@@ -414,9 +418,24 @@ def _harden_process() -> None:
         pass
 
 
+def _reap_orphans() -> None:
+    """As PID 1 in a container (no init, so the token isn't left readable in an init process's environment),
+    Chromium helpers orphaned by a killed run become ours to reap."""
+    if os.getpid() != 1:
+        return
+    while True:
+        try:
+            pid, _status = os.waitpid(-1, os.WNOHANG)
+        except ChildProcessError:
+            return
+        if pid == 0:
+            return
+
+
 def serve(host: str = "127.0.0.1", port: int = 8080, verifier: AccessVerifier | None = None) -> None:
-    import os
     _harden_process()
+    if os.getpid() == 1:   # PID 1 ignores SIGTERM unless it says otherwise; let docker stop work
+        signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(0))
     notifier = Notifier.from_env()
     app = App(notifier=notifier, verifier=verifier, sheets_alerts=os.environ.get("NTFY_SHEETS") == "1")
     DataWatch(notifier, lambda: _config().get("ref", "main"), _cache_date).start()

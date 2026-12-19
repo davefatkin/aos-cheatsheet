@@ -631,3 +631,36 @@ def test_harden_process_really_clears_dumpable():
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
                          cwd=Path(__file__).resolve().parent.parent)
     assert out.stdout.strip() == "0", out.stderr
+
+
+def test_as_pid_1_serve_handles_sigterm(monkeypatch, local):
+    import signal
+    handlers = {}
+    monkeypatch.setattr(web.os, "getpid", lambda: 1)
+    monkeypatch.setattr(web.signal, "signal", lambda sig, fn: handlers.setdefault(sig, fn))
+    monkeypatch.setattr(web, "_harden_process", lambda: None)
+
+    class Stub:
+        server_address = ("127.0.0.1", 0)
+
+        def serve_forever(self):
+            pass
+    monkeypatch.setattr(web, "make_server", lambda app, host, port: Stub())
+    monkeypatch.setattr(web, "DataWatch", lambda *a, **k: type("W", (), {"start": lambda self, **kw: None})())
+    web.serve("127.0.0.1", 0, None)
+    assert signal.SIGTERM in handlers
+    with pytest.raises(SystemExit):
+        handlers[signal.SIGTERM](signal.SIGTERM, None)
+
+
+def test_as_pid_1_orphans_are_reaped_after_each_build(tmp_path, local, monkeypatch):
+    reaped = []
+    results = iter([(101, 0), (102, 0), (0, 0)])
+    monkeypatch.setattr(web.os, "getpid", lambda: 1)
+    monkeypatch.setattr(web.os, "waitpid", lambda pid, opts: reaped.append(pid) or next(results))
+    hh = Harness(tmp_path)
+    try:
+        hh.build()
+        assert reaped == [-1, -1, -1]
+    finally:
+        hh.close()

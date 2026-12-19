@@ -107,7 +107,9 @@ class Notifier:
         return "held"
 
     def alert(self, title: str, message: str, *, key: str | None = None, dedupe: bool = True,
-              wait: bool = False) -> bool:
+              wait: bool = False, limited: bool = False) -> bool:
+        """limited=True for alerts that club members can set off (unmatched names, sheets made): those share
+        the burst limit, so they can never crowd out alerts about the data or the server."""
         title = _one_line(title)
         self._log(f"alert: {title}: {_one_line(message)}")
         if not self.url:
@@ -116,10 +118,18 @@ class Notifier:
         with self._lock:
             if k is not None and self._clock() - self._seen.get(k, float("-inf")) < self._window:
                 return False
-            held = self._take_burst_slot()
+            held = self._take_burst_slot() if limited else None
         if held:
             if held == "notice":
-                self._post("Alerts held back", "Too many alerts in a short time, so some were held back. They're in the log.", None)
+                notice = ("Alerts held back", "Too many alerts in a short time, so some were held back. They're in "
+                          "the log.", None)
+                if self._queue is not None:
+                    try:
+                        self._queue.put_nowait(notice)
+                    except queue.Full:
+                        pass
+                else:
+                    self._post(*notice)
             self._log("alert held back (too many alerts)")
             return False
         if self._queue is not None and not wait:

@@ -130,7 +130,6 @@ services:
     image: ghcr.io/davefatkin/aos-cheatsheet
     command: ["serve", "--host", "0.0.0.0", "--port", "8080"]
     user: "1000:1000"
-    init: true
     read_only: true
     tmpfs: ["/tmp:size=256m,nosuid,nodev"]
     cap_drop: [ALL]

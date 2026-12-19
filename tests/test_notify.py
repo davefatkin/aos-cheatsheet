@@ -143,11 +143,11 @@ def test_burst_limit_then_one_held_back_notice():
     sent, send = recorder()
     clock = Clock()
     n = Notifier("https://push.example/topic", send=send, clock=clock, log=lambda s: None)
-    results = [n.alert("t", f"m{i}") for i in range(15)]
+    results = [n.alert("t", f"m{i}", limited=True) for i in range(15)]
     assert results.count(True) == 10
     assert len(sent) == 11 and "held back" in sent[-1][2]
     clock.t = 601
-    assert n.alert("t", "later") is True
+    assert n.alert("t", "later", limited=True) is True
 
 
 def test_seen_is_pruned():
@@ -184,7 +184,7 @@ def test_background_queue_full_drops_and_logs():
     import threading
     gate, logs = threading.Event(), []
     n = Notifier("https://push.example/topic", send=lambda *a: gate.wait(5), log=logs.append, background=True,
-                 max_queue=2, burst=100)
+                 max_queue=2)
     for i in range(6):
         n.alert("t", f"m{i}")
     gate.set()
@@ -215,3 +215,25 @@ def test_default_print_survives_unencodable_text(capsys):
     from aoscs.notify import _print
     _print("a\ud800b")
     assert "a" in capsys.readouterr().out
+
+
+def test_watch_alerts_are_not_held_back_by_member_alerts():
+    sent, send = recorder()
+    n = Notifier("https://push.example/topic", send=send, log=lambda s: None)
+    for i in range(12):
+        n.alert("Sheet made", f"list {i}", dedupe=False, limited=True)
+    assert n.alert("aos-data ref gone", "ref 'x' no longer exists") is True
+    assert sent[-1][1] == "aos-data ref gone"
+
+
+def test_held_back_notice_does_not_block_in_background():
+    import threading
+    import time as _t
+    gate = threading.Event()
+    n = Notifier("https://push.example/topic", send=lambda *a: gate.wait(5), log=lambda s: None,
+                 background=True, burst=1)
+    n.alert("Sheet made", "a", dedupe=False, limited=True)
+    start = _t.time()
+    n.alert("Sheet made", "b", dedupe=False, limited=True)
+    assert _t.time() - start < 0.5
+    gate.set()

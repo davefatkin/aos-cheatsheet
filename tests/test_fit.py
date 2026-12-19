@@ -300,3 +300,22 @@ def test_pdfinfo_has_a_timeout(monkeypatch, tmp_path):
         return R()
     monkeypatch.setattr(f.subprocess, "run", run)
     assert f.page_count(tmp_path / "x.pdf") == 2 and seen.get("timeout")
+
+
+def test_ctrl_c_also_kills_the_whole_group(monkeypatch):
+    import aoscs.fit as f
+    killed = []
+
+    class Proc:
+        pid = 4343
+
+        def communicate(self, timeout=None):
+            if not killed:
+                raise KeyboardInterrupt
+            return b"", b""
+
+    monkeypatch.setattr(f.subprocess, "Popen", lambda *a, **k: Proc())
+    monkeypatch.setattr(f.os, "killpg", lambda pid, sig: killed.append(pid))
+    with pytest.raises(KeyboardInterrupt):
+        f._run_group(["chrome"], timeout=1)
+    assert killed == [4343]

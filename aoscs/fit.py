@@ -76,7 +76,7 @@ def _run_group(cmd: list[str], timeout: float) -> str:
                          env=_child_env())
     try:
         out, err = p.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
+    except BaseException:   # a timeout, or Ctrl-C: the new session means the terminal's signal never reaches it
         try:
             os.killpg(p.pid, signal.SIGKILL)
         except ProcessLookupError:
