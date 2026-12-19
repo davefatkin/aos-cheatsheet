@@ -22,6 +22,12 @@ def test_parse_profiles_handles_split_letters_and_wrapped_names():
         "Kest Hunters with Test Bows": 170,
         "Test Hunters with Test Scythes": 200,
         "Scourge of Testing Test Ancient": 260,
+        "Delta Test Mage": 140,                   # not "Delta Test Mage Echo Test Pair,"
+        "Echo Test Pair, Lorem Warsages": 330,    # centered on its numbers: one line above, one below
+        "Bravo Test Lord, Lorem of Ipsum": 270,   # the same, after a drop-cap letter on its own line
+        "Golf Test King, Lord of Lorem": 440,     # drop-cap letter on the same line as the notes
+        "Foxtrot Wraith": 130,                    # not "... LEGENDS UNITS"
+        "Legend Test Stalkers": 100,              # nothing from the footnote or the battle formations
     }
 
 

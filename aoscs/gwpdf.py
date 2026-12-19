@@ -111,7 +111,9 @@ def find_section(text: str, faction: str, known_factions: list[str]) -> str:
 # --- battle profiles -----------------------------------------------------------
 
 _ROW = re.compile(r"^(?P<name>.*?)\s{2,}(?P<size>\d+)\s+(?P<pts>\d+)(?:\s*\([+-]\d+\))?(?:\s{2,}|$)")
-_HEADER = re.compile(r"^\s*(HEROES|UNITS|MANIFESTATIONS|FACTION TERRAIN|REGIMENTS OF RENOWN)\s{2,}UNIT SIZE")
+_HEADER = re.compile(
+    r"^\s*(?:LEGENDS )?(HEROES|UNITS|MANIFESTATIONS|FACTION TERRAIN|REGIMENTS OF RENOWN)\s{2,}UNIT SIZE")
+_OTHER_TABLE = re.compile(r"^\s*TYPE\s{2,}NAME\s{2,}POINTS")
 
 
 def _join_split_letter(fragment: str) -> str:
@@ -130,53 +132,88 @@ def _faction_heading(line: str, faction: str) -> bool | None:
     return _squash(s) == _squash(faction)
 
 
-def parse_profiles(layout_text: str, faction: str) -> dict[str, int]:
-    out: dict[str, int] = {}
-    in_faction = False
-    pending = ""          # name fragment from a ✹ line, waiting for its row
-    last: str | None = None  # name of the last row, for wrapped continuations
-    since_row = 99
+def _profile_tokens(layout_text: str, faction: str) -> list[tuple[str, int, str, int | None]]:
+    """The faction's table lines as (kind, line number, text, points): "row", "frag" (name text only), "drop"."""
+    tokens: list[tuple[str, int, str, int | None]] = []
+    in_faction = in_table = False
+    n = 0
     for raw in layout_text.splitlines():
         line = raw.replace("\x07", "").rstrip()  # "updated" marker glyph sits inside drop-cap names
         if not line.strip():
             continue
+        n += 1
         if "UNIT SIZE" not in line and (h := _faction_heading(line, faction)) is not None:
-            in_faction, pending, last = h, "", None
+            in_faction = in_table = h
             continue
-        if not in_faction or _HEADER.match(line):
+        if not in_faction:
             continue
-        since_row += 1
+        if _HEADER.match(line):
+            in_table = True
+            continue
+        if _OTHER_TABLE.match(line):   # battle formations, enhancements: not units
+            in_table = False
+            continue
+        if not in_table:
+            continue
         stripped = line.strip()
         if stripped.startswith("✹"):
-            frag = re.split(r"\s{2,}", stripped.lstrip("✹").strip())[0] if stripped.lstrip("✹").strip() else ""
-            m = _ROW.match(stripped.lstrip("✹").strip())
-            if m:  # name and numbers on the same line ("✹K  urnoth Hunters with   3   170 (-20)")
-                name = _join_split_letter(m.group("name"))
-                out[name] = int(m.group("pts"))
-                last, since_row, pending = name, 0, ""
-            else:
-                pending = frag
+            body = stripped.lstrip("✹").strip()
+            if m := _ROW.match(body):  # name and numbers on the same line ("✹K  urnoth Hunters with   3   170")
+                tokens.append(("row", n, _join_split_letter(m.group("name")), int(m.group("pts"))))
+            elif len(body) <= 2 and " " not in body:
+                tokens.append(("drop", n, body, None))          # "✹A" / "✹ Th": the rest is on the next line
+            elif body:   # "✹G  lutos Orscollion,     0-1 ...": join the letter before splitting off the columns
+                tokens.append(("frag", n, re.split(r"\s{2,}", _join_split_letter(body))[0], None))
             continue
-        m = _ROW.match(line)
-        if m:
-            body = m.group("name").strip()
-            if pending:
-                if len(pending) <= 2 and " " not in pending:
-                    name = pending + body          # "A" + "larielle ..." / "Th" + "e Lady ..."
-                else:
-                    name = _join_split_letter(pending) + (" " + body if body else "")
-            else:
-                name = body
-            name = re.sub(r"\s+", " ", name).strip()
-            out[name] = int(m.group("pts"))
-            last, since_row, pending = name, 0, ""
+        if m := _ROW.match(line):
+            tokens.append(("row", n, m.group("name").strip(), int(m.group("pts"))))
             continue
         indent = len(line) - len(line.lstrip())
-        if last and since_row <= 2 and indent < 12:
-            frag = re.split(r"\s{2,}", stripped)[0]
-            new = re.sub(r"\s+", " ", f"{last} {frag}").strip()
-            out[new] = out.pop(last)
-            last = new
+        frag = re.split(r"\s{2,}", stripped)[0]
+        if indent < 12 and len(frag) <= 45:   # longer is a footnote running across the page
+            tokens.append(("frag", n, frag, None))
+    # a drop-cap letter joins the text that follows it: "A" + "bhorrant ..." / "Th" + "e Lady ..."
+    out: list[tuple[str, int, str, int | None]] = []
+    for kind, n, text, pts in tokens:
+        if out and out[-1][0] == "drop" and kind != "drop":
+            letters = out.pop()[2]
+            text = letters + text if not text or text[0].islower() else f"{letters} {text}"
+        out.append((kind, n, text, pts))
+    return out
+
+
+def parse_profiles(layout_text: str, faction: str) -> dict[str, int]:
+    """Unit name -> points for one faction."""
+    tokens = _profile_tokens(layout_text, faction)
+    claimed: set[int] = set()
+    names: dict[int, str] = {}
+    # A name in two lines is centered on its numbers, so the row's own name is blank:
+    # the line above and the line below are the name.
+    for k, (kind, _n, text, _pts) in enumerate(tokens):
+        if kind != "row" or text:
+            continue
+        parts = []
+        for j in (k - 1, k + 1):
+            if 0 <= j < len(tokens) and tokens[j][0] == "frag" and j not in claimed:
+                claimed.add(j)
+                parts.append(tokens[j][2])
+        names[k] = " ".join(parts)
+    # Otherwise the name starts on the numbers line and may wrap onto the next line or two.
+    for k, (kind, n, text, _pts) in enumerate(tokens):
+        if kind != "row" or not text:
+            continue
+        parts = [text]
+        j = k + 1
+        while j < len(tokens) and tokens[j][0] == "frag" and j not in claimed and tokens[j][1] - n <= 2:
+            claimed.add(j)
+            parts.append(tokens[j][2])
+            j += 1
+        names[k] = " ".join(parts)
+    out: dict[str, int] = {}
+    for k, name in names.items():
+        name = re.sub(r"\s+", " ", name).strip()
+        if name:
+            out[name] = tokens[k][3]
     return out
 
 
