@@ -170,3 +170,11 @@ def test_override_messages_are_kept_apart(env):
     assert r.status == "ok"
     assert r.override_notes and all(n.startswith("override ") for n in r.override_notes)
     assert all(n in r.warnings for n in r.override_notes)   # the CLI still prints them
+
+
+def test_known_factions_are_the_ones_with_their_own_catalog():
+    # "Otherfaction - Library.cat" alone, like the retired Orruk Warclans: shared units, nothing to build from
+    from aoscs.build import known_factions
+    known = known_factions(Path(__file__).parent / "fixtures/aosdata")
+    assert known["Testfaction"] == {"Test Host"}
+    assert "Otherfaction" not in known

@@ -112,6 +112,9 @@ def parse_export(text: str, known: dict[str, set[str]] | None = None) -> ListSpe
                 continue
             if "|" in line:
                 parts = [p.strip() for p in line.split("|") if p.strip() and not p.strip().startswith("Grand Alliance")]
+                # split factions keep their old parent first: "Orruk Warclans | Ironjawz | Ironjawz Brawl"
+                if len(parts) > 1 and parts[0].lower() not in known_norm and parts[1].lower() in known_norm:
+                    parts = parts[1:]
                 if parts:
                     spec.faction = parts[0]
                 if len(parts) > 1:
