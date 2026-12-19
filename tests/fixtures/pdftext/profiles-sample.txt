@@ -21,6 +21,28 @@ with Test Scythes
   Test Ancient                                                                                  do eiusmod tempor
                                                                                                 incididunt.
 
+Delta Test Mage                       1         140       0-1 Lorem Ipsum,                                                              60mm
+Echo Test Pair,                                           0-1 Lorem Paragon,
+                                      1         330                                                                                     40mm
+Lorem Warsages                                            Any Testfaction
+✹B
+  ravo Test Lord,                                         0-1 Guild Lorem,
+                                       1       270 (+10)                                                                               32mm
+  Lorem of Ipsum                                           Any Testfaction
+✹G  olf Test King,                                       0-1 Dark Lorem,
+                                         1       440 (-20)                                                                             100mm
+   Lord of Lorem                                            Any Testfaction
+Foxtrot Wraith                     1         130      0-1 Lorem Coach, Any Infantry                                           25mm
+
+LEGENDS UNITS                UNIT SIZE   POINTS    RELEVANT KEY WORDS                  NOTES                             BASE SIZE
+Legend Test Stalkers            4          100     Infantry                                                                 32mm
+
+
+Lorem ipsum dolor sit amet, consectetur adipiscing elit: Lorem Ipsum; Dolor Sit. Sed do eiusmod tempor incididunt ut labore
+
+TYPE                          NAME                               POINTS      NOTES
+Battle Formation              Lorem Formation                       0        Battletome: Testfaction
+
                                                    BATTLE PROFILES
                                                    OTHERFACTION
 HEROES                         UNIT SIZE   POINTS      REGIMENT OPTIONS                         NOTES                               BASE SIZE
