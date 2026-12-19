@@ -22,7 +22,7 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from aoscs import build
+from aoscs import __version__, build
 from aoscs.access import AccessVerifier
 from aoscs.build import LEAVE_OFF_KINDS, ROOT, BuildOptions, _cache, _config, _local
 from aoscs.datawatch import DataWatch
@@ -259,7 +259,7 @@ class App:
         """The page and its Content-Security-Policy, which allows only this page's own script, by hash."""
         checked = " checked" if _config().get("core", True) else ""
         box = CORE_BOX.format(checked=checked) if core_available() else ""
-        html = PAGE_PATH.read_text().replace("{{CORE_BOX}}", box)
+        html = PAGE_PATH.read_text().replace("{{CORE_BOX}}", box).replace("{{VERSION}}", __version__)
         scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
         hashes = " ".join("'sha256-" + base64.b64encode(hashlib.sha256(js.encode()).digest()).decode() + "'"
                           for js in scripts) or "'none'"

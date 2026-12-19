@@ -689,3 +689,12 @@ def test_notes_counter_and_cut_paste_message(h):
     assert 'id="notes-count"' in page and "0 / 2,000" in page
     assert 'id="notes-cut"' in page and 'id="list-cut"' in page
     assert "was left out" in page
+
+
+def test_footer_shows_version_and_repo(h):
+    import aoscs
+    page = h.request("GET", "")[2].decode()
+    foot = page.split('class="foot"')[1].split("</footer>")[0]
+    assert f"aos-cheatsheet {aoscs.__version__}" in foot
+    assert 'href="https://github.com/davefatkin/aos-cheatsheet"' in foot and 'rel="noopener noreferrer"' in foot
+    assert "{{VERSION}}" not in page
