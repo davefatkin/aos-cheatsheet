@@ -10,6 +10,12 @@ except RuntimeError:
     CHROME = None
 needs_chrome = pytest.mark.skipif(CHROME is None or shutil.which("pdfinfo") is None, reason="no chromium/pdfinfo")
 
+def _csp_meta():
+    """The sheet's Content-Security-Policy blocks scripts; these layout probes are scripts, so they drop it."""
+    from aoscs.render import CSP
+    return f'<meta http-equiv="Content-Security-Policy" content="{CSP}">'
+
+
 LOREM = "Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore. " * 4
 
 
@@ -150,7 +156,7 @@ def test_badges_on_a_first_line_clear_the_heading_above(tmp_path):
     document.body.setAttribute('data-gaps', JSON.stringify(out));
     </script>"""
     page = tmp_path / "gap.html"
-    page.write_text(render_html(sheet, 2, 7).replace("</body>", probe + "</body>"))
+    page.write_text(render_html(sheet, 2, 7).replace(_csp_meta(), "").replace("</body>", probe + "</body>"))
     dom = subprocess.run([str(CHROME), "--headless", "--no-sandbox", "--disable-gpu", "--dump-dom", page.as_uri()],
                          capture_output=True, text=True).stdout
     gaps = json.loads(re.search(r'data-gaps="([^"]*)"', dom).group(1).replace("&quot;", '"'))
@@ -189,7 +195,7 @@ def test_stat_lines_fit_one_line_at_full_width_in_three_columns(tmp_path):
     document.body.setAttribute('data-s', JSON.stringify(out));
     </script>"""
     page = tmp_path / "stats.html"
-    page.write_text(render_html(sheet, 3, 7.0).replace("</body>", probe + "</body>"))   # 7pt: largest 3-column size
+    page.write_text(render_html(sheet, 3, 7.0).replace(_csp_meta(), "").replace("</body>", probe + "</body>"))   # 7pt: largest 3-column size
     dom = subprocess.run([str(CHROME), "--headless", "--no-sandbox", "--disable-gpu", "--window-size=816,1056",
                           "--dump-dom", page.as_uri()], capture_output=True, text=True).stdout
     rows = json.loads(re.search(r'data-s="([^"]*)"', dom).group(1).replace("&quot;", '"'))
@@ -216,8 +222,100 @@ def test_weapon_table_headers_share_one_size(tmp_path):
       .map(t => getComputedStyle(t).fontSize)));
     </script>"""
     page = tmp_path / "th.html"
-    page.write_text(render_html(sheet, 2, 7).replace("</body>", probe + "</body>"))
+    page.write_text(render_html(sheet, 2, 7).replace(_csp_meta(), "").replace("</body>", probe + "</body>"))
     dom = subprocess.run([str(CHROME), "--headless", "--no-sandbox", "--disable-gpu", "--dump-dom", page.as_uri()],
                          capture_output=True, text=True).stdout
     sizes = json.loads(re.search(r'data-f="([^"]*)"', dom).group(1).replace("&quot;", '"'))
     assert len(sizes) == 8 and len(set(sizes)) == 1, sizes
+
+
+def test_chrome_flags_block_scripts_and_network(monkeypatch, tmp_path):
+    import aoscs.fit as f
+    seen = []
+    monkeypatch.setattr(f, "_run_group", lambda cmd, timeout: seen.append(cmd))
+    f.print_pdf(tmp_path / "a.html", tmp_path / "a.pdf", tmp_path / "chrome")
+    for flag in ("--host-resolver-rules=MAP * ~NOTFOUND", "--proxy-server=127.0.0.1:9"):
+        assert flag in f.CHROME_FLAGS
+    assert all(flag in seen[0] for flag in f.CHROME_FLAGS)
+
+
+def test_chromium_gets_no_secrets_and_its_group_is_killed(monkeypatch, tmp_path):
+    import subprocess
+    import aoscs.fit as f
+    monkeypatch.setenv("NTFY_TOKEN", "tk_secret")
+    monkeypatch.setenv("ACCESS_AUD", "aud")
+    seen = {}
+
+    class Proc:
+        pid, returncode = 1, 0
+
+        def communicate(self, timeout=None):
+            return b"", b""
+
+    def popen(cmd, **kw):
+        seen.update(kw, cmd=cmd)
+        return Proc()
+    monkeypatch.setattr(f.subprocess, "Popen", popen)
+    f.print_pdf(tmp_path / "a.html", tmp_path / "a.pdf", tmp_path / "chrome")
+    assert "NTFY_TOKEN" not in seen["env"] and "ACCESS_AUD" not in seen["env"] and "PATH" in seen["env"]
+    assert seen["start_new_session"] is True
+    assert "--proxy-bypass-list=<-loopback>" in seen["cmd"]
+
+
+def test_chromium_timeout_kills_the_whole_group(monkeypatch, tmp_path):
+    import subprocess
+    import aoscs.fit as f
+    killed = []
+
+    class Proc:
+        pid = 4242
+
+        def communicate(self, timeout=None):
+            if not killed:
+                raise subprocess.TimeoutExpired("chrome", timeout)
+            return b"", b""
+
+        def poll(self):
+            return None
+
+        def wait(self, timeout=None):
+            return -9
+
+    monkeypatch.setattr(f.subprocess, "Popen", lambda *a, **k: Proc())
+    monkeypatch.setattr(f.os, "killpg", lambda pid, sig: killed.append((pid, sig)))
+    with pytest.raises(subprocess.TimeoutExpired):
+        f._run_group(["chrome"], timeout=1)
+    assert killed and killed[0][0] == 4242
+
+
+def test_pdfinfo_has_a_timeout(monkeypatch, tmp_path):
+    import aoscs.fit as f
+    seen = {}
+
+    class R:
+        stdout = "Pages:          2\n"
+
+    def run(cmd, **kw):
+        seen.update(kw)
+        return R()
+    monkeypatch.setattr(f.subprocess, "run", run)
+    assert f.page_count(tmp_path / "x.pdf") == 2 and seen.get("timeout")
+
+
+def test_ctrl_c_also_kills_the_whole_group(monkeypatch):
+    import aoscs.fit as f
+    killed = []
+
+    class Proc:
+        pid = 4343
+
+        def communicate(self, timeout=None):
+            if not killed:
+                raise KeyboardInterrupt
+            return b"", b""
+
+    monkeypatch.setattr(f.subprocess, "Popen", lambda *a, **k: Proc())
+    monkeypatch.setattr(f.os, "killpg", lambda pid, sig: killed.append(pid))
+    with pytest.raises(KeyboardInterrupt):
+        f._run_group(["chrome"], timeout=1)
+    assert killed == [4343]

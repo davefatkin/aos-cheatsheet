@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Cheat sheet maker</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a3a30'/%3E%3Cpath d='M17 10h22l10 10v34H17z' fill='%23fbfbf8'/%3E%3Cpath d='M39 10v10h10z' fill='%23e6b422'/%3E%3Cpath d='M23 29h20M23 36h20M23 43h13' stroke='%232c5a4b' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  --mat: #1a3a30;
+  --mat-line: rgba(220, 236, 196, .09);
+  --mat-major: rgba(220, 236, 196, .18);
+  --paper: #e9ebe5;
+  --field: #f6f7f3;
+  --ink: #1d2422;
+  --muted: #4f5955;
+  --rule: #c9cdc5;
+  --go: #e6b422;
+  --go-ink: #2a2206;
+  --warn: #7a4f00;
+  --warn-bg: #f3e7c4;
+  --bad: #9b2c1f;
+  --sans: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--mat); }
+body {
+  margin: 0; min-height: 100vh; font: 16px/1.5 var(--sans); color: var(--ink);
+  background-color: var(--mat);
+  background-image:
+    linear-gradient(var(--mat-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--mat-major) 1px, transparent 1px),
+    linear-gradient(var(--mat-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--mat-line) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  background-position: -1px -1px;
+  padding: 48px 20px 80px;
+}
+.paper {
+  max-width: 680px; margin: 0 auto; background: var(--paper);
+  padding: 40px 44px 36px; border-radius: 2px;
+  box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 18px 40px -18px rgba(0,0,0,.55);
+}
+.paper.wide { max-width: 980px; }
+h1 { font-size: 1.9rem; line-height: 1.15; font-weight: 650; letter-spacing: -.01em; margin: 0 0 .35em; overflow-wrap: anywhere; }
+.lede { color: var(--muted); margin: 0 0 1.6em; max-width: 56ch; }
+label.big { display: block; font-weight: 600; margin-bottom: .4em; }
+textarea {
+  width: 100%; border: 1px solid var(--rule); border-radius: 2px; background: var(--field);
+  font: 13px/1.5 var(--mono); color: var(--ink); padding: 12px 14px; resize: vertical;
+}
+#list { min-height: 300px; }
+#notes { min-height: 72px; font-family: var(--sans); font-size: 14px; }
+textarea:focus, select:focus, button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visible {
+  outline: 3px solid var(--go); outline-offset: 2px;
+}
+fieldset { border: 0; padding: 0; margin: 1.4em 0 0; }
+legend { font-weight: 600; padding: 0; margin-bottom: .5em; }
+.checks { display: flex; flex-wrap: wrap; gap: .4em 1.6em; }
+.checks label { display: flex; gap: .45em; align-items: center; cursor: pointer; }
+.checks input { width: 1.05em; height: 1.05em; accent-color: var(--mat); }
+details { margin-top: 1.2em; }
+summary { cursor: pointer; color: var(--muted); }
+details textarea { margin-top: .6em; }
+.count { margin: .35em 0 0; color: var(--muted); font-size: .85rem; text-align: right; }
+.count.near { color: var(--warn); font-weight: 600; }
+.cut { margin: .35em 0 0; color: var(--warn); font-size: .9rem; }
+.actions { margin-top: 1.8em; display: flex; align-items: center; gap: 1em; flex-wrap: wrap; }
+button, a.button {
+  font: 600 1rem var(--sans); border: 0; border-radius: 2px; padding: .8em 1.4em; cursor: pointer;
+  background: var(--go); color: var(--go-ink); text-decoration: none; display: inline-block;
+  box-shadow: inset 0 -3px 0 rgba(0,0,0,.18);
+}
+button.quiet, a.quiet { background: transparent; box-shadow: inset 0 0 0 1px var(--rule); color: var(--ink); }
+button[disabled] { opacity: .6; cursor: progress; }
+.status { color: var(--muted); }
+.err { color: var(--bad); font-weight: 600; margin: 1.2em 0 0; }
+.fix { margin: 1.4em 0 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
+.fix li { padding: .9em 0; border-bottom: 1px solid var(--rule); display: grid; gap: .4em; }
+.fix .from { font-family: var(--mono); font-size: 14px; overflow-wrap: anywhere; }
+.fix .kind, .fix .told { color: var(--muted); font-size: .9rem; }
+select { font: 15px var(--sans); padding: .45em .5em; border: 1px solid var(--rule); border-radius: 2px; background: var(--field); max-width: 100%; }
+.result-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5em; flex-wrap: wrap; }
+.result-head h1 { margin-bottom: .1em; }
+.result-head .actions { margin-top: 0; }
+.facts { color: var(--muted); margin: 0; }
+.notices { margin: 1.4em 0 0; padding: 12px 16px; background: var(--warn-bg); color: var(--warn); border-radius: 2px; font-size: .95rem; }
+.notices ul { margin: .3em 0 0; padding-left: 1.2em; }
+.notices .actions { margin-top: .8em; }
+.notices button { font-size: .95rem; padding: .6em 1em; }
+.proof { margin-top: 1.6em; border: 1px solid var(--rule); background: #d9ddd5; }
+.proof iframe { display: block; width: 100%; height: min(78vh, 1100px); border: 0; }
+.spinner { display: inline-block; width: 1em; height: 1em; border: 2px solid var(--rule); border-top-color: var(--mat);
+  border-radius: 50%; vertical-align: -2px; margin-right: .5em; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+.foot { max-width: 680px; margin: 1.4em auto 0; color: rgba(236, 244, 226, .8); font-size: .85rem; text-align: center; }
+[hidden] { display: none !important; }
+@media (max-width: 600px) {
+  body { padding: 16px 10px 48px; }
+  .paper { padding: 24px 20px; }
+  h1 { font-size: 1.55rem; }
+}
+</style>
+</head>
+<body>
+<main class="paper" id="form-view">
+  <h1>Make a cheat sheet for your list</h1>
+  <p class="lede">Paste your list from the Age of Sigmar app, Sigdex, New Recruit, or War Nexus. You'll get a PDF that prints on one sheet of paper, both sides.</p>
+  <form id="form" novalidate>
+    <label class="big" for="list">Your list export</label>
+    <textarea id="list" maxlength="20000" spellcheck="false" autocomplete="off" placeholder="Open your list in your app, choose Export (or Copy), and paste it here. Start from the list name line at the top."></textarea>
+    <p class="cut" id="list-cut" role="status" hidden></p>
+    <fieldset>
+      <legend>Include</legend>
+      <div class="checks">
+        {{CORE_BOX}}
+        <label><input type="checkbox" id="tactics" checked> Battle tactic cards</label>
+        <label><input type="checkbox" id="warscrolls" checked> Warscrolls</label>
+      </div>
+    </fieldset>
+    <details>
+      <summary>Add a notes box</summary>
+      <label class="big" for="notes" hidden>Notes</label>
+      <textarea id="notes" maxlength="2000" aria-label="Notes" placeholder="Deployment reminders, matchup notes, anything you want on the sheet."></textarea>
+      <p class="count" id="notes-count" aria-live="polite">0 / 2,000</p>
+      <p class="cut" id="notes-cut" role="status" hidden></p>
+    </details>
+    <div id="fixes" hidden>
+      <p class="err">Some names in your list didn't match the rules data. Pick the right one for each, then make the sheet again.</p>
+      <ul class="fix" id="fix-list"></ul>
+    </div>
+    <p class="err" id="error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="submit" id="go">Make my sheet</button>
+      <span class="status" id="status" role="status" hidden><span class="spinner" aria-hidden="true"></span>Fitting your sheet onto one page. This can take up to a minute.</span>
+    </div>
+  </form>
+</main>
+
+<main class="paper wide" id="result-view" hidden>
+  <div class="result-head">
+    <div>
+      <h1 id="r-name"></h1>
+      <p class="facts" id="r-facts"></p>
+    </div>
+    <div class="actions">
+      <a class="button" id="r-download">Download PDF</a>
+      <button type="button" class="quiet" id="r-back">Change something</button>
+    </div>
+  </div>
+  <div class="notices" id="r-overflow" hidden></div>
+  <div class="notices" id="r-warnings" hidden></div>
+  <div class="proof" id="r-proof" hidden><iframe id="r-pdf" title="Your cheat sheet"></iframe></div>
+</main>
+<p class="foot">For your own games. Please don't post the sheets online.</p>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const choices = new Map();          // kind + "\n" + name -> "pick:<name>" or "leave"
+const wide = window.matchMedia("(min-width: 700px)");
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+
+function show(view) {
+  $("form-view").hidden = view !== "form";
+  $("result-view").hidden = view !== "result";
+  window.scrollTo(0, 0);
+}
+
+function showError(message) {
+  $("error").textContent = message;
+  $("error").hidden = false;
+}
+
+function renderFixes(items) {
+  const ul = $("fix-list");
+  ul.replaceChildren();
+  for (const it of items) {
+    const key = it.kind + "\n" + it.name;
+    const row = el("li");
+    row.append(el("span", it.name, "from"));
+    if (it.ambiguous) {
+      row.append(el("span", "The rules data has two versions of this one. Dave has been told.", "told"));
+    } else {
+      row.append(el("span", "Your list's " + it.kind + ". Which one did you mean?", "kind"));
+    }
+    const options = it.ambiguous ? [] : it.candidates;
+    if (options.length || it.can_leave_off) {
+      const sel = el("select");
+      sel.setAttribute("aria-label", "Match for " + it.name);
+      sel.add(new Option("Choose...", ""));
+      for (const c of options) sel.add(new Option(c, "pick:" + c));
+      if (it.can_leave_off) sel.add(new Option("None of these: leave it off this sheet", "leave"));
+      sel.value = choices.get(key) || "";
+      sel.addEventListener("change", () => {
+        if (sel.value) choices.set(key, sel.value); else choices.delete(key);
+      });
+      row.append(sel);
+    }
+    if (!it.can_leave_off) row.append(el("span", "Dave has been told about this one.", "told"));
+    ul.append(row);
+  }
+  $("fixes").hidden = false;
+}
+
+function requestBody() {
+  const picks = {}, leaveOff = [];
+  for (const [key, value] of choices) {
+    const [kind, name] = key.split("\n");
+    if (value === "leave") leaveOff.push({ kind, name });
+    else if (value.startsWith("pick:")) picks[name] = value.slice(5);
+  }
+  return {
+    list: $("list").value, notes: $("notes").value,
+    core: $("core") ? $("core").checked : false,
+    tactics: $("tactics").checked, warscrolls: $("warscrolls").checked,
+    picks, leave_off: leaveOff,
+  };
+}
+
+function list(items) {
+  const ul = el("ul");
+  for (const t of items) ul.append(el("li", t));
+  return ul;
+}
+
+function renderResult(r) {
+  $("r-name").textContent = r.name || "Your cheat sheet";
+  $("r-facts").textContent = r.faction + ", " + r.pages + " pages, " + r.columns + " columns at " + r.font + "pt";
+  $("r-download").setAttribute("href", r.url + "?dl=1");
+  $("r-proof").hidden = !wide.matches;
+  if (wide.matches) $("r-pdf").setAttribute("src", r.url + "#view=FitH");
+  else $("r-pdf").removeAttribute("src");
+
+  const ov = $("r-overflow");
+  ov.replaceChildren();
+  if (r.overflow) {
+    ov.append(el("strong", "This list needs " + r.pages + " pages even at the smallest text size."));
+    if (r.offer.length) {
+      ov.append(document.createTextNode(" You can still download it, or make it again with less on it:"));
+      const row = el("div", undefined, "actions");
+      for (const o of r.offer) {
+        const b = el("button", "Make it again without " + o.label, "quiet");
+        b.type = "button";
+        b.addEventListener("click", () => { if ($(o.option)) $(o.option).checked = false; submit(); });
+        row.append(b);
+      }
+      ov.append(row);
+    } else {
+      ov.append(document.createTextNode(" There's nothing left to turn off, so this is as small as it gets."));
+    }
+  }
+  ov.hidden = !r.overflow;
+
+  const w = $("r-warnings");
+  w.replaceChildren();
+  if (r.warnings.length) w.append(el("strong", "Check these before you print:"), list(r.warnings));
+  w.hidden = !r.warnings.length;
+  show("result");
+}
+
+async function submit() {
+  show("form");
+  $("error").hidden = true;
+  $("go").disabled = true;
+  $("status").hidden = false;
+  try {
+    const res = await fetch("build", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(requestBody()), credentials: "same-origin",
+    });
+    if (res.status === 403) { showError("Your sign-in has run out. Reload the page to sign in again."); return; }
+    let r;
+    try { r = await res.json(); } catch (e) { showError("The sheet maker didn't answer properly. Try again in a minute."); return; }
+    if (r.status === "ok") { $("fixes").hidden = true; renderResult(r); }
+    else if (r.status === "unmatched") renderFixes(r.items);
+    else showError(r.message || "Something went wrong. Try again in a minute.");
+  } catch (e) {
+    showError("The sheet maker didn't answer. Try again in a minute.");
+  } finally {
+    $("go").disabled = false;
+    $("status").hidden = true;
+  }
+}
+
+// The boxes have a maxlength, which quietly drops the end of a long paste; say so instead.
+function watchLength(box, cut, count) {
+  const max = box.maxLength;
+  const fmt = n => n.toLocaleString("en-US");
+  const update = () => {
+    if (count) {
+      count.textContent = fmt(box.value.length) + " / " + fmt(max);
+      count.classList.toggle("near", box.value.length >= max * 0.9);
+    }
+    if (box.value.length < max) cut.hidden = true;
+  };
+  box.addEventListener("paste", ev => {
+    const pasted = (ev.clipboardData || window.clipboardData).getData("text");
+    const room = max - (box.value.length - (box.selectionEnd - box.selectionStart));
+    if (pasted.length > room) {
+      cut.textContent = "Only the first " + fmt(max) + " characters fit, so the end of what you pasted was left out.";
+      cut.hidden = false;
+    }
+  });
+  box.addEventListener("input", update);
+  update();
+}
+watchLength($("notes"), $("notes-cut"), $("notes-count"));
+watchLength($("list"), $("list-cut"), null);
+
+$("form").addEventListener("submit", ev => { ev.preventDefault(); submit(); });
+$("r-back").addEventListener("click", () => show("form"));
+</script>
+</body>
+</html>

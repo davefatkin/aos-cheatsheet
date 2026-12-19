@@ -191,3 +191,35 @@ def test_warscroll_names_its_enhancements():
     html = render_html(sheet(warscrolls=[gen, plain]), 2, 7)
     assert '<div class="regiment">General\'s Regiment · General · Lorem Artefact, Ipsum Trait</div>' in html
     assert '<div class="regiment">Regiment 1 · Dolor Aspect</div>' in html
+
+
+PAYLOAD = ('"><script>alert(1)</script><img src=x onerror=alert(1)><iframe src="file:///etc/passwd"></iframe>'
+           '<link rel=stylesheet href=//evil><style>@import url(//evil)</style>')
+
+
+def test_sheet_has_csp_first_in_head():
+    from aoscs.render import CSP
+    html = render_html(sheet(), 2, 7)
+    assert html.startswith('<!DOCTYPE html><html><head><meta charset="utf-8">'
+                           f'<meta http-equiv="Content-Security-Policy" content="{CSP}">')
+    assert "default-src 'none'" in CSP and "script-src" not in CSP
+
+
+def test_hostile_text_is_inert():
+    a = ab(name=PAYLOAD, effect=PAYLOAD, declare=PAYLOAD)
+    unit = ArmyUnit(UnitEntry(PAYLOAD, 100, "Regiment 1"), ws(name=PAYLOAD, keywords=[PAYLOAD], abilities=[a]),
+                    regiments=["Regiment 1"], enhancements=[PAYLOAD])
+    s = sheet([Section("hero", "Hero Phase", [Block("Your turn", [Entry(PAYLOAD, a, "1/turn")])])], [unit],
+              notes=PAYLOAD)
+    s.header["name"] = PAYLOAD
+    html = render_html(s, 2, 7)
+    body = html.split("</style>", 1)[1]   # everything after the template's own style block
+    for bad in ("<script", "<img", "<iframe", "<link", "<style"):
+        assert bad not in body, bad
+    assert "&lt;script&gt;" in body
+
+
+def test_title_attribute_escapes_quotes():
+    a = ab(name="Cited", overridden=True, origin="pdf", cite='x" onmouseover="y')
+    html = render_html(sheet([Section("hero", "Hero Phase", [Block("Your turn", [Entry("T", a)])])]), 2, 7)
+    assert 'title="x&quot; onmouseover=&quot;y"' in html

@@ -8,6 +8,9 @@ from pathlib import Path
 from aoscs.model import Ability, ArmyUnit, Sheet, Warscroll
 
 CSS = (Path(__file__).resolve().parent.parent / "templates" / "sheet.css").read_text()
+# Lists can come from anyone through the web page, and Chromium prints this page from a file:// URL.
+# Even if escaping ever slips, the page may not run scripts or load anything: no network, no local files.
+CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'"
 
 
 def fmt(text: str) -> str:
@@ -30,7 +33,7 @@ def _entry(label: str, a: Ability, badge: str | None) -> str:
         parts.append(f'<span class="badge">{fmt(badge)}</span>')
     if a.overridden:   # † from a GW PDF, ‡ typed by hand
         mark = "‡" if a.origin == "manual" else "†"
-        parts.append(f'<span class="dagger" title="{fmt(a.cite or a.origin)}">{mark}</span>')
+        parts.append(f'<span class="dagger" title="{html.escape(a.cite or a.origin, quote=True)}">{mark}</span>')
     if a.timing.reaction:
         parts.append(f'<span class="k">Reaction:</span> {fmt(a.timing.reaction)}')
     if a.used_by:
@@ -130,5 +133,6 @@ def render_html(sheet: Sheet, columns: int, font_pt: float) -> str:
         body.append(f'<div class="notes"><b>Notes</b><br>{fmt(sheet.notes)}</div>')
     body.append(f"<footer>{fmt(sheet.footer)}</footer>")
     title = fmt(h.get("name", "Cheat sheet"))
-    return (f'<!DOCTYPE html><html><head><meta charset="utf-8"><title>{title}</title>'
+    return (f'<!DOCTYPE html><html><head><meta charset="utf-8">'
+            f'<meta http-equiv="Content-Security-Policy" content="{CSP}"><title>{title}</title>'
             f"<style>{css}</style></head><body><div class=\"sheet\">{''.join(body)}</div></body></html>")
