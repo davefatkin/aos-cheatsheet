@@ -280,6 +280,23 @@ def source_text(sid: str, cache: Path) -> str:
     return p.read_text()
 
 
+def gw_names(spec: ListSpec, profiles: dict[str, int], aliases: dict[str, str]) -> None:
+    """Show GW's unit names, as Battle Profiles spells them, when the export used the data's names (Sigdex)."""
+    by_norm = {normalize(k): k for k in profiles}
+    gw_for: dict[str, list[str]] = {}   # data name -> GW names aliased to it (normalized)
+    for gw, data in aliases.items():
+        gw_for.setdefault(normalize(data), []).append(gw)
+    for u in spec.units:
+        n = normalize(u.name)
+        if n in by_norm:
+            u.name = by_norm[n]
+            continue
+        for gw in gw_for.get(n, []):
+            if gw in by_norm:
+                u.name = by_norm[gw]
+                break
+
+
 def current_profiles(sources: list[Source]) -> Source | None:
     """The battle profiles PDF the points check uses: the most recently ingested one."""
     profs = [s for s in sources if s.type == "profiles"]
