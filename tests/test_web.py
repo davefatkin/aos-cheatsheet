@@ -664,3 +664,16 @@ def test_as_pid_1_orphans_are_reaped_after_each_build(tmp_path, local, monkeypat
         assert reaped == [-1, -1, -1]
     finally:
         hh.close()
+
+
+def test_page_has_a_favicon_the_csp_allows(h):
+    status, hdrs, body = h.request("GET", "")
+    page = body.decode()
+    assert '<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,' in page
+    assert "img-src 'self' data:" in hdrs["Content-Security-Policy"]
+
+
+def test_intro_names_every_export_we_read(h):
+    page = h.request("GET", "")[2].decode()
+    assert "Age of Sigmar app, Sigdex, New Recruit, or War Nexus" in page
+    assert "New Recruit" in web.TOO_MANY_UNMATCHED

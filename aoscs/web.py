@@ -50,7 +50,7 @@ _TOKEN = re.compile(r"^[A-Za-z0-9_-]{16}$")
 NOT_A_LIST = "That didn't look like a list export."
 EMPTY = "Paste your list export first."
 TOO_MANY_UNMATCHED = ("A lot of names in this list didn't match the rules data. Check that it's an Age of Sigmar "
-                      "list export from the app or Sigdex.")
+                      "list export from the Age of Sigmar app, Sigdex, New Recruit, or War Nexus.")
 STALE_DATA = "The rules data couldn't be updated just now, so this sheet may be a little out of date."
 TOO_MUCH = "That's too much text. Paste just the list export."
 NO_FACTION = ("Couldn't tell which faction this list is. Paste the whole export, "
