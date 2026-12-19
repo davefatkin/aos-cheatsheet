@@ -15,6 +15,10 @@ def _one_line(text: str) -> str:
     return re.sub(r"[\x00-\x1f\x7f]", lambda m: repr(m.group())[1:-1], text)
 
 
+def _print(line: str) -> None:
+    print(line, flush=True)   # in a container stdout is a pipe; flush so the log keeps up
+
+
 def _post(url: str, title: str, message: str, token: str | None) -> None:
     headers = {"Title": title}
     if token:
@@ -26,7 +30,7 @@ def _post(url: str, title: str, message: str, token: str | None) -> None:
 
 class Notifier:
     def __init__(self, url: str | None, token: str | None = None, *, send=None, window_s: float = 3600,
-                 clock=time.time, log=print):
+                 clock=time.time, log=_print):
         if url and not re.match(r"^https?://[^/]", url):
             raise ValueError("NTFY_URL must be an http or https address")
         self.url, self.token = url or None, token or None

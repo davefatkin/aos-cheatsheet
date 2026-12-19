@@ -117,3 +117,10 @@ def test_note_logs_one_line_without_alerting():
     logs, sent = [], []
     Notifier("https://push.example/topic", send=lambda *a: sent.append(a), log=logs.append).note("a\nb")
     assert logs == ["a\\nb"] and sent == []
+
+
+def test_default_log_flushes(monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr("builtins.print", lambda *a, **k: calls.append(k))
+    Notifier(None).note("x")
+    assert calls and calls[0].get("flush") is True

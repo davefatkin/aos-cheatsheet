@@ -158,6 +158,25 @@ def cmd_check(_a) -> int:
     return EXIT_OVERRIDES if errors else 0
 
 
+def cmd_serve(a) -> int:
+    from aoscs import web
+    from aoscs.access import AccessVerifier
+    try:
+        verifier = AccessVerifier.from_env()
+        web.Notifier.from_env()   # a bad NTFY_URL should stop start-up, not the first alert
+    except ValueError as e:
+        print(f"error: {e}")
+        return 2
+    if verifier is None and not a.no_access_check:
+        print("error: set ACCESS_TEAM_DOMAIN and ACCESS_AUD (your Cloudflare Access team domain and the "
+              "application's AUD tag), or start with --no-access-check")
+        return 2
+    if verifier is None:
+        print("warning: --no-access-check: anyone who can reach this port can use the sheet maker")
+    web.serve(a.host, a.port, verifier)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="aoscs", description="AoS list cheat sheet generator")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -184,6 +203,12 @@ def main(argv: list[str] | None = None) -> int:
     sr.set_defaults(func=cmd_sources)
     c = sub.add_parser("check-overrides", help="verify overrides word for word against their PDFs")
     c.set_defaults(func=cmd_check)
+    sv = sub.add_parser("serve", help="run the web page for making sheets")
+    sv.add_argument("--host", default="127.0.0.1")
+    sv.add_argument("--port", type=int, default=8080)
+    sv.add_argument("--no-access-check", action="store_true",
+                    help="don't require a Cloudflare Access token (only where you trust everyone who can connect)")
+    sv.set_defaults(func=cmd_serve)
     args = p.parse_args(argv)
     if args.cmd == "ingest" and not args.from_file and not (args.url and args.type):
         p.error("ingest needs a URL and --type, or --from FILE")
