@@ -97,6 +97,8 @@ select { font: 15px var(--sans); padding: .45em .5em; border: 1px solid var(--ru
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 .foot { max-width: 680px; margin: 1.4em auto 0; color: rgba(236, 244, 226, .8); font-size: .85rem; text-align: center; }
+.foot p { margin: 0 0 .3em; }
+.foot a { color: inherit; }
 [hidden] { display: none !important; }
 @media (max-width: 600px) {
   body { padding: 16px 10px 48px; }
@@ -155,7 +157,10 @@ select { font: 15px var(--sans); padding: .45em .5em; border: 1px solid var(--ru
   <div class="notices" id="r-warnings" hidden></div>
   <div class="proof" id="r-proof" hidden><iframe id="r-pdf" title="Your cheat sheet"></iframe></div>
 </main>
-<p class="foot">For your own games. Please don't post the sheets online.</p>
+<footer class="foot">
+  <p>For your own games. Please don't post the sheets online.</p>
+  <p><a href="https://github.com/davefatkin/aos-cheatsheet" target="_blank" rel="noopener noreferrer">aos-cheatsheet {{VERSION}}</a></p>
+</footer>
 
 <script>
 "use strict";

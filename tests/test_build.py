@@ -159,3 +159,14 @@ def test_leave_off_says_what_it_left_off(env):
     assert r.status == "ok"
     assert "left off this sheet: Nonsense Unit" in r.notices
     assert not [n for n in r.notices if "Gone Unit" in n]
+
+
+def test_override_messages_are_kept_apart(env):
+    run, local, _ = env
+    (local / "overrides.toml").write_text(
+        '[[override]]\ntarget = "enhancement:Lorem Artefact"\nability = "Lorem Artefact"\naction = "replace"\n'
+        'effect = "Lorem."\nsource = "manual"\n')
+    r = run(make_list())
+    assert r.status == "ok"
+    assert r.override_notes and all(n.startswith("override ") for n in r.override_notes)
+    assert all(n in r.warnings for n in r.override_notes)   # the CLI still prints them
