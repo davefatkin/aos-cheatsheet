@@ -319,6 +319,24 @@ function watchLength(box, cut, count) {
   box.addEventListener("input", update);
   update();
 }
+// A link can carry a list in the fragment (#list=...), which never reaches the server. Fill the box
+// and tidy the address bar, but never make the sheet: the person reads the list and presses the button.
+function prefill() {
+  const m = /^#list=(.*)$/s.exec(window.location.hash);
+  if (!m) return;
+  let text;
+  try { text = decodeURIComponent(m[1]); } catch (e) { return; }
+  history.replaceState(null, "", window.location.pathname + window.location.search);
+  const box = $("list");
+  if (!text.trim() || box.value) return;
+  box.value = text.slice(0, box.maxLength);
+  if (text.length > box.maxLength) {
+    $("list-cut").textContent = "Only the first " + box.maxLength.toLocaleString("en-US")
+      + " characters fit, so the end of the list was left out.";
+    $("list-cut").hidden = false;
+  }
+}
+prefill();
 watchLength($("notes"), $("notes-cut"), $("notes-count"));
 watchLength($("list"), $("list-cut"), null);
 
