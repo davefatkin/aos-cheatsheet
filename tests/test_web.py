@@ -679,7 +679,6 @@ def test_intro_names_every_export_we_read(h):
     assert "New Recruit" in web.TOO_MANY_UNMATCHED
 
 
-def test_open_pdf_shows_on_every_screen(h):
+def test_result_offers_download_not_open_pdf(h):
     page = h.request("GET", "")[2].decode()
-    tag = page.split('id="r-open"')[1].split(">")[0]
-    assert "hidden" not in tag and '"r-open").hidden' not in page
+    assert 'id="r-download"' in page and "r-open" not in page and "Open PDF" not in page
