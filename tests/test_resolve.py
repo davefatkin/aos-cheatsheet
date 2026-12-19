@@ -145,7 +145,12 @@ def test_short_name_before_comma(cat):
 
 def test_unit_option_bullet_is_not_an_enhancement(cat):
     army = resolve(spec(units=["Test Hero"], enh={"Test Hero": ["Test Staff"]}), cat, {})   # a wargear option
-    assert army.enhancements == []
+    assert army.enhancements == [] and army.units[0].enhancements == []
+
+
+def test_unit_knows_its_enhancements(cat):
+    army = resolve(spec(units=["Test Hero"], enh={"Test Hero": ["Test Aspect"]}), cat, {})
+    assert army.units[0].enhancements == ["Test Aspect"]
 
 
 def test_army_of_renown_lore_naming_and_the_prefixed_manifestations(cat):

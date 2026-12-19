@@ -43,12 +43,14 @@ def _entry(label: str, a: Ability, badge: str | None) -> str:
 
 
 def _regiment_line(item) -> str:
-    """Which regiment(s) the unit is in, and whether it's the General."""
+    """Which regiment(s) the unit is in, whether it's the General, and its enhancements."""
     if not isinstance(item, ArmyUnit) or not item.regiments:
         return ""
     names = list(dict.fromkeys("Regiment of Renown" if r.startswith("Regiment of Renown") else r
                                for r in item.regiments))
     text = ", ".join(names) + (" · General" if item.entry.general else "")
+    if item.enhancements:
+        text += " · " + ", ".join(item.enhancements)
     return f'<div class="regiment">{fmt(text)}</div>'
 
 

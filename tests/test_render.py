@@ -181,3 +181,13 @@ def test_copies_with_different_setups_are_each_shown():
     html = render_html(sheet(warscrolls=[au, same]), 2, 7)
     assert "6 models · 410 pts + 3 models · 200 pts" in html
     assert "5 models · 100 pts · ×2" in html
+
+
+def test_warscroll_names_its_enhancements():
+    gen = ArmyUnit(UnitEntry("Test Unit", 210, "General's Regiment", general=True), ws(),
+                   regiments=["General's Regiment"], enhancements=["Lorem Artefact", "Ipsum Trait"])
+    plain = ArmyUnit(UnitEntry("Other Unit", 100, "Regiment 1"), ws("Other Unit"), regiments=["Regiment 1"],
+                     enhancements=["Dolor Aspect"])
+    html = render_html(sheet(warscrolls=[gen, plain]), 2, 7)
+    assert '<div class="regiment">General\'s Regiment · General · Lorem Artefact, Ipsum Trait</div>' in html
+    assert '<div class="regiment">Regiment 1 · Dolor Aspect</div>' in html
