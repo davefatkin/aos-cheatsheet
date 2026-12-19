@@ -137,6 +137,8 @@ def resolve(spec: ListSpec, cat: Catalog, aliases: dict[str, str]) -> Army:
             elif e:
                 label = entry.name or found
                 enhancements.append((label, e, _relabel(cat.enhancements[e][1], label)))
+                if found:
+                    by_ws[cat.units[found].id].enhancements.append(e)
 
     ror_abilities: list[Ability] = []
     ror_m = _Matcher(list(cat.ror_abilities), aliases)

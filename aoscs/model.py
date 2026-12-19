@@ -135,6 +135,7 @@ class ArmyUnit:
     count: int = 1
     regiments: list[str] = field(default_factory=list)  # one per copy in the list
     entries: list[UnitEntry] = field(default_factory=list)  # one per copy, when copies differ
+    enhancements: list[str] = field(default_factory=list)  # names of the enhancements this unit carries
 
 
 @dataclass
