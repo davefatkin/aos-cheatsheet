@@ -4,7 +4,8 @@ import tomllib
 
 import pytest
 
-from aoscs.gwpdf import extract_columns, find_section, ingest, order_blocks, parse_profiles, points_warnings, source_text
+from aoscs.gwpdf import (extract_columns, find_section, gw_names, ingest, order_blocks, parse_profiles, points_warnings,
+                         source_text)
 from aoscs.model import ListSpec, UnitEntry
 from tests.conftest import FIXTURES, make_pdf
 
@@ -51,6 +52,14 @@ def test_find_section():
     assert find_section(text, "Testfaction", ["Otherfaction", "Testfaction", "Third"]).strip().endswith("mine")
     assert find_section("T E S T F A C T I O N\nmine", "Testfaction", ["Testfaction"]).strip().endswith("mine")
     assert find_section("no header here", "Testfaction", ["Testfaction"]) == ""
+
+
+def test_gw_names_swap_data_names_for_battle_profiles_names():
+    prof = {"Test Hunters with Test Scythes": 200, "The Test Lady": 260}
+    aliases = {"test hunters with test scythes": "Hunters Data Name"}
+    spec = _spec("sigdex", [_unit("Hunters Data Name", 400), _unit("the test lady", 260), _unit("Nobody", 100)])
+    gw_names(spec, prof, aliases)
+    assert [u.name for u in spec.units] == ["Test Hunters with Test Scythes", "The Test Lady", "Nobody"]
 
 
 def test_order_blocks_columns_bands_and_centered_headings():

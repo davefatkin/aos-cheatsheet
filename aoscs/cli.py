@@ -17,8 +17,8 @@ from pathlib import Path
 from aoscs.core_rules import core_overrides, load_core_rules
 from aoscs.export_parse import parse_export
 from aoscs.fit import ToolMissing, fit
-from aoscs.gwpdf import (TYPES, current_profiles, ingest, latest_profiles, load_sources, pdf_dir, points_warnings,
-                         source_text)
+from aoscs.gwpdf import (TYPES, current_profiles, gw_names, ingest, latest_profiles, load_sources, pdf_dir,
+                         points_warnings, source_text)
 from aoscs.layout import Options, build_sheet
 from aoscs.overrides import apply, load_overrides, validate
 from aoscs.render import render_html
@@ -129,6 +129,10 @@ def cmd_build(a) -> int:
         print(f"error: {e}")
         return EXIT_CATALOG
     aliases = {**load_aliases(ROOT / "aliases.toml"), **load_aliases(_local() / "aliases.toml")}
+    sources = load_sources(_local() / "sources.toml")
+    prof = latest_profiles(sources, _cache(), spec.faction) if sources else None
+    if prof:
+        gw_names(spec, prof[1], aliases)
     try:
         army = resolve(spec, cat, aliases)
     except ResolveError as e:
@@ -143,8 +147,6 @@ def cmd_build(a) -> int:
         return EXIT_OVERRIDES
     army, warns = apply(army, load_overrides(_local() / "overrides.toml"))
     warns = army.warnings + warns
-    sources = load_sources(_local() / "sources.toml")
-    prof = latest_profiles(sources, _cache(), spec.faction) if sources else None
     if prof:
         warns += points_warnings(spec, prof[1], aliases)
     use_core = cfg.get("core", True) and not a.no_core
