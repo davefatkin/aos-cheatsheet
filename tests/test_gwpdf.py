@@ -35,10 +35,10 @@ def _unit(name, pts, reinforced=False, enh=()):
     return UnitEntry(name, pts, "R", reinforced=reinforced, enhancements=list(enh))
 
 
-def test_points_warnings_gw_includes_enhancements_sigdex_does_not():
+def test_points_warnings_count_enhancements():
     prof = {"Test Hunters with Test Scythes": 200}
     gw = _spec("gw", [_unit("Test Hunters with Test Scythes", 410, True, [("Test Aspect", 10)])])
-    sd = _spec("sigdex", [_unit("Hunters Data Name", 400, True, [("Test Aspect", 10)])])
+    sd = _spec("sigdex", [_unit("Hunters Data Name", 410, True, [("Test Aspect", 10)])])
     assert points_warnings(gw, prof, {}) == []
     assert points_warnings(sd, prof, {"test hunters with test scythes": "Hunters Data Name"}) == []
     bad = _spec("gw", [_unit("Test Hunters with Test Scythes", 390, True)])
@@ -104,10 +104,3 @@ def test_ingest_idempotent(tmp_path, tiny_pdf_bytes):
     assert data["source"][0]["type"] == "tactic" and data["source"][0]["url"] == "https://x/a.pdf"
     assert s1.title == "a"  # no PDF title -> URL file name
     assert "hello" in source_text(s1.id, tmp_path)
-
-
-def test_points_warnings_know_which_apps_fold_enhancement_costs():
-    prof = {"Test Hunters with Test Scythes": 200}
-    for app, pts in (("gw", 410), ("newrecruit", 410), ("sigdex", 400), ("warnexus", 400)):
-        assert points_warnings(_spec(app, [_unit("Test Hunters with Test Scythes", pts, True, [("Test Aspect", 10)])]),
-                               prof, {}) == [], app

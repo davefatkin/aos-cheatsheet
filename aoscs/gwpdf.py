@@ -15,7 +15,6 @@ from aoscs.model import ListSpec
 from aoscs.resolve import normalize
 
 TYPES = ("core", "profiles", "errata", "faction", "tactic", "universal")
-FOLDS_ENHANCEMENTS = {"gw", "newrecruit"}   # apps whose unit points already include enhancement costs
 
 Block = tuple[float, float, float, float, list[str]]  # xMin, yMin, xMax, yMax, lines
 
@@ -194,7 +193,7 @@ def points_warnings(spec: ListSpec, profiles: dict[str, int], aliases: dict[str,
             out.append(f"{u.name}: no Battle Profiles entry")
             continue
         mult = 2 if u.reinforced else 1
-        enh = sum(c or 0 for _, c in u.enhancements) if spec.app in FOLDS_ENHANCEMENTS else 0
+        enh = sum(c or 0 for _, c in u.enhancements)   # parse_export folds them in for every app
         expected = base * mult + enh
         if u.points is not None and u.points != expected:
             how = f"{mult}×{base}" if mult > 1 else f"{base}"
