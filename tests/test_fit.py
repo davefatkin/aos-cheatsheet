@@ -10,6 +10,12 @@ except RuntimeError:
     CHROME = None
 needs_chrome = pytest.mark.skipif(CHROME is None or shutil.which("pdfinfo") is None, reason="no chromium/pdfinfo")
 
+def _csp_meta():
+    """The sheet's Content-Security-Policy blocks scripts; these layout probes are scripts, so they drop it."""
+    from aoscs.render import CSP
+    return f'<meta http-equiv="Content-Security-Policy" content="{CSP}">'
+
+
 LOREM = "Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore. " * 4
 
 
@@ -150,7 +156,7 @@ def test_badges_on_a_first_line_clear_the_heading_above(tmp_path):
     document.body.setAttribute('data-gaps', JSON.stringify(out));
     </script>"""
     page = tmp_path / "gap.html"
-    page.write_text(render_html(sheet, 2, 7).replace("</body>", probe + "</body>"))
+    page.write_text(render_html(sheet, 2, 7).replace(_csp_meta(), "").replace("</body>", probe + "</body>"))
     dom = subprocess.run([str(CHROME), "--headless", "--no-sandbox", "--disable-gpu", "--dump-dom", page.as_uri()],
                          capture_output=True, text=True).stdout
     gaps = json.loads(re.search(r'data-gaps="([^"]*)"', dom).group(1).replace("&quot;", '"'))
@@ -189,7 +195,7 @@ def test_stat_lines_fit_one_line_at_full_width_in_three_columns(tmp_path):
     document.body.setAttribute('data-s', JSON.stringify(out));
     </script>"""
     page = tmp_path / "stats.html"
-    page.write_text(render_html(sheet, 3, 7.0).replace("</body>", probe + "</body>"))   # 7pt: largest 3-column size
+    page.write_text(render_html(sheet, 3, 7.0).replace(_csp_meta(), "").replace("</body>", probe + "</body>"))   # 7pt: largest 3-column size
     dom = subprocess.run([str(CHROME), "--headless", "--no-sandbox", "--disable-gpu", "--window-size=816,1056",
                           "--dump-dom", page.as_uri()], capture_output=True, text=True).stdout
     rows = json.loads(re.search(r'data-s="([^"]*)"', dom).group(1).replace("&quot;", '"'))
@@ -216,8 +222,18 @@ def test_weapon_table_headers_share_one_size(tmp_path):
       .map(t => getComputedStyle(t).fontSize)));
     </script>"""
     page = tmp_path / "th.html"
-    page.write_text(render_html(sheet, 2, 7).replace("</body>", probe + "</body>"))
+    page.write_text(render_html(sheet, 2, 7).replace(_csp_meta(), "").replace("</body>", probe + "</body>"))
     dom = subprocess.run([str(CHROME), "--headless", "--no-sandbox", "--disable-gpu", "--dump-dom", page.as_uri()],
                          capture_output=True, text=True).stdout
     sizes = json.loads(re.search(r'data-f="([^"]*)"', dom).group(1).replace("&quot;", '"'))
     assert len(sizes) == 8 and len(set(sizes)) == 1, sizes
+
+
+def test_chrome_flags_block_scripts_and_network(monkeypatch, tmp_path):
+    import aoscs.fit as f
+    seen = []
+    monkeypatch.setattr(f.subprocess, "run", lambda cmd, **kw: seen.append(cmd))
+    f.print_pdf(tmp_path / "a.html", tmp_path / "a.pdf", tmp_path / "chrome")
+    for flag in ("--host-resolver-rules=MAP * ~NOTFOUND", "--proxy-server=127.0.0.1:9"):
+        assert flag in f.CHROME_FLAGS
+    assert all(flag in seen[0] for flag in f.CHROME_FLAGS)

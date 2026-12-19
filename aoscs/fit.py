@@ -53,10 +53,16 @@ def find_chrome() -> Path:
     raise ToolMissing("no headless Chromium found; set CHROME_BIN")
 
 
+# The page is ours, but text in it can come from a pasted list: no way to reach any host. (Scripts are
+# blocked by the page's own Content-Security-Policy; turning them off here stops headless printing.)
+CHROME_FLAGS = ["--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--no-pdf-header-footer",
+                "--disable-extensions", "--no-first-run",
+                "--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND",
+                "--proxy-server=127.0.0.1:9"]
+
+
 def print_pdf(html_path: Path, pdf_path: Path, chrome: Path) -> None:
-    subprocess.run([str(chrome), "--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
-                    "--no-pdf-header-footer",
-                    f"--print-to-pdf={pdf_path}", Path(html_path).resolve().as_uri()],
+    subprocess.run([str(chrome), *CHROME_FLAGS, f"--print-to-pdf={pdf_path}", Path(html_path).resolve().as_uri()],
                    check=True, capture_output=True, timeout=120)
 
 

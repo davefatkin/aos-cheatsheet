@@ -141,3 +141,12 @@ def test_overrides_fail(env):
         'effect = "Not in the source."\nsource = "deadbeef"\n')
     r = run(make_list())
     assert r.status == "overrides" and r.errors
+
+
+def test_pasted_names_reach_the_sheet_escaped(env):
+    run, _, rendered = env
+    payload = '<script>alert(1)</script><iframe src="file:///etc/passwd">'
+    r = run(make_list(unit=f"Test Hero with {payload}"), notes=payload)
+    assert r.status == "ok", r.unmatched
+    html = rendered[-1].split("</style>", 1)[1]
+    assert "&lt;script&gt;" in html and "<script" not in html and "<iframe" not in html
