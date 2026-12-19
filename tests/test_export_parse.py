@@ -36,6 +36,7 @@ def test_sigdex_export():
     assert s.tactic_cards == ["Burning for Vengeance", "Flanking Firestorm"]
     assert s.units[1].name == "Kurnoth Hunters with Kurnoth Scythes"
     assert s.units[1].enhancements == [("Aspect of Heartwood", 10)]
+    assert s.units[1].points == 410   # Sigdex lists the enhancement cost apart; the unit's points include it
     assert s.faction_terrain == ["Awakened Wyldwood"]
     assert [r.name for r in s.ror] == ["Gotrek Gurnisson"]
     assert s.unparsed == []  # "Wounds: 109" is recognized and ignored
@@ -149,3 +150,11 @@ def test_hand_edited_lowercase_headings_and_dash_bullets():
     assert [u.name for u in s.units][:2] == ["Warsong Revenant", "Kurnoth Hunters with Greatscythes"]
     assert s.units[0].regiment == "General's Regiment" and s.units[0].general
     assert s.units[1].enhancements == [("Aspect of Heartwood", 10)] and s.unparsed == []
+
+
+def test_unit_points_include_enhancements_for_every_app():
+    # The GW app and New Recruit already add the enhancement cost to the unit; Sigdex and War Nexus list it apart.
+    for fixture, unit, points in (("sample-gwapp.txt", 1, 410), ("sample-newrecruit.txt", 1, 410),
+                                  ("sample-sigdex.txt", 1, 410), ("sample-warnexus.txt", 2, 130)):
+        s = parse_export((FX / fixture).read_text())
+        assert s.units[unit].enhancements and s.units[unit].points == points, fixture
