@@ -4,8 +4,8 @@ import tomllib
 
 import pytest
 
-from aoscs.gwpdf import (extract_columns, find_section, gw_names, ingest, order_blocks, parse_profiles, points_warnings,
-                         source_text)
+from aoscs.gwpdf import (extract_columns, find_section, gw_names, ingest, match_profiles, order_blocks, parse_profiles,
+                         points_warnings, source_text)
 from aoscs.model import ListSpec, UnitEntry
 from tests.conftest import FIXTURES, make_pdf
 
@@ -41,16 +41,35 @@ def _unit(name, pts, reinforced=False, enh=()):
     return UnitEntry(name, pts, "R", reinforced=reinforced, enhancements=list(enh))
 
 
+def _check(spec, prof, units, aliases=None):
+    return points_warnings(spec, prof, match_profiles(spec, prof, units, aliases or {}))
+
+
 def test_points_warnings_count_enhancements():
     prof = {"Test Hunters with Test Scythes": 200}
+    units, aliases = ["Hunters Data Name"], {"test hunters with test scythes": "Hunters Data Name"}
     gw = _spec("gw", [_unit("Test Hunters with Test Scythes", 410, True, [("Test Aspect", 10)])])
     sd = _spec("sigdex", [_unit("Hunters Data Name", 410, True, [("Test Aspect", 10)])])
-    assert points_warnings(gw, prof, {}) == []
-    assert points_warnings(sd, prof, {"test hunters with test scythes": "Hunters Data Name"}) == []
+    assert _check(gw, prof, units, aliases) == []
+    assert _check(sd, prof, units, aliases) == []
     bad = _spec("gw", [_unit("Test Hunters with Test Scythes", 390, True)])
-    assert points_warnings(bad, prof, {}) == ["Test Hunters with Test Scythes: export 390 vs Battle Profiles 400 (2×200)"]
+    assert _check(bad, prof, units, aliases) == [
+        "Test Hunters with Test Scythes: export 390 vs Battle Profiles 400 (2×200)"]
     missing = _spec("gw", [_unit("Nobody", 100)])
-    assert points_warnings(missing, prof, {}) == ["Nobody: no Battle Profiles entry"]
+    assert _check(missing, prof, units, aliases) == ["Nobody: no Battle Profiles entry"]
+
+
+def test_points_check_matches_names_the_way_the_list_does():
+    units = ["Lorem Hunters", "Lorem Hunters (Scourge of Aqshy)", "Gelgo Ipsum, the Prince of Lorem", "Dolor Riders",
+             "Hobgrot Testers"]
+    prof = {"Lorem Hunters": 100, "Scourge of Aqshy Lorem Hunters": 120, "Gelgo Ipsum, the Prince of Lorem": 90,
+            "Dolor Riders": 80, "Hobgrot Testers": 70}
+    spec = _spec("gw", [_unit("Scourge of Aqshy: Lorem Hunters", 120),   # GW app
+                        _unit("Lorem Hunters (Scourge of Aqshy)", 120),   # Sigdex
+                        _unit("Gelgo Ipsum", 90),                         # short for the full title
+                        _unit("Dolor Riders with Lorem Spears", 80),      # one profile for every weapon
+                        _unit("Hobgrotz Testers", 70)])                   # app spelling, data spelling in the PDF
+    assert _check(spec, prof, units, {"hobgrotz testers": "Hobgrot Testers"}) == []
 
 
 def test_find_section():
@@ -61,11 +80,15 @@ def test_find_section():
 
 
 def test_gw_names_swap_data_names_for_battle_profiles_names():
-    prof = {"Test Hunters with Test Scythes": 200, "The Test Lady": 260}
-    aliases = {"test hunters with test scythes": "Hunters Data Name"}
-    spec = _spec("sigdex", [_unit("Hunters Data Name", 400), _unit("the test lady", 260), _unit("Nobody", 100)])
-    gw_names(spec, prof, aliases)
-    assert [u.name for u in spec.units] == ["Test Hunters with Test Scythes", "The Test Lady", "Nobody"]
+    prof = {"Test Hunters with Test Scythes": 200, "The Test Lady": 260, "Scourge of Aqshy Lorem Hunters": 120,
+            "Dolor Riders": 80}
+    units = ["Hunters Data Name", "The Test Lady", "Lorem Hunters (Scourge of Aqshy)", "Dolor Riders"]
+    spec = _spec("sigdex", [_unit("Hunters Data Name", 400), _unit("the test lady", 260),
+                            _unit("Lorem Hunters (Scourge of Aqshy)", 120), _unit("Dolor Riders with Lorem Spears", 80),
+                            _unit("Nobody", 100)])
+    gw_names(spec, match_profiles(spec, prof, units, {"test hunters with test scythes": "Hunters Data Name"}))
+    assert [u.name for u in spec.units] == ["Test Hunters with Test Scythes", "The Test Lady",
+                                            "Scourge of Aqshy Lorem Hunters", "Dolor Riders with Lorem Spears", "Nobody"]
 
 
 def test_order_blocks_columns_bands_and_centered_headings():

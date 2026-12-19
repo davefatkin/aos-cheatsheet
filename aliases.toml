@@ -1,5 +1,5 @@
 # Export name (normalized: lowercase, straight apostrophes) = aos-data name.
-# Names only, never rules text. Checked 2026-12-18.
+# Names only, never rules text. Checked 2026-12-19.
 [aliases]
 "kurnoth hunters with greatscythes" = "Kurnoth Hunters with Kurnoth Scythes"
 "kurnoth hunters with greatswords" = "Kurnoth Hunters with Kurnoth Greatswords"
@@ -9,3 +9,5 @@
 "ruthless oversser" = "Ruthless Overseer"
 "dancing mystflies" = "Dancing Mystiflies"
 "infernal cohort with hashutite spear" = "Infernal Cohort with Hashutite Spears"
+"the knives of the crone" = "Knives of the Crone"
+"infernal enrapturess" = "Infernal Enrapturess, Herald of Slaanesh"

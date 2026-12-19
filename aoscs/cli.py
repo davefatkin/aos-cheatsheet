@@ -17,8 +17,8 @@ from pathlib import Path
 from aoscs.core_rules import core_overrides, load_core_rules
 from aoscs.export_parse import parse_export
 from aoscs.fit import ToolMissing, fit
-from aoscs.gwpdf import (TYPES, current_profiles, gw_names, ingest, latest_profiles, load_sources, pdf_dir,
-                         points_warnings, source_text)
+from aoscs.gwpdf import (TYPES, current_profiles, gw_names, ingest, latest_profiles, load_sources, match_profiles,
+                         pdf_dir, points_warnings, source_text)
 from aoscs.layout import Options, build_sheet
 from aoscs.overrides import apply, load_overrides, validate
 from aoscs.render import render_html
@@ -131,8 +131,9 @@ def cmd_build(a) -> int:
     aliases = {**load_aliases(ROOT / "aliases.toml"), **load_aliases(_local() / "aliases.toml")}
     sources = load_sources(_local() / "sources.toml")
     prof = latest_profiles(sources, _cache(), spec.faction) if sources else None
+    matches = match_profiles(spec, prof[1], cat.units, aliases) if prof else []
     if prof:
-        gw_names(spec, prof[1], aliases)
+        gw_names(spec, matches)
     try:
         army = resolve(spec, cat, aliases)
     except ResolveError as e:
@@ -148,7 +149,7 @@ def cmd_build(a) -> int:
     army, warns = apply(army, load_overrides(_local() / "overrides.toml"))
     warns = army.warnings + warns
     if prof:
-        warns += points_warnings(spec, prof[1], aliases)
+        warns += points_warnings(spec, prof[1], matches)
     use_core = cfg.get("core", True) and not a.no_core
     use_tactics = cfg.get("tactics", True) and not a.no_tactics
     use_warscrolls = cfg.get("warscrolls", True) and not a.no_warscrolls
