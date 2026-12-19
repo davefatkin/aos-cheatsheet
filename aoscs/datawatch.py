@@ -5,6 +5,8 @@ cache, so without this nobody would notice the configured branch had been delete
 """
 from __future__ import annotations
 
+from aoscs import USER_AGENT
+
 import json
 import re
 import threading
@@ -30,7 +32,8 @@ class RefStatus:
 
 
 def _get_json(url: str):
-    req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json"})
+    req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json",
+                                               "User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
         return json.loads(r.read())
 

@@ -1,6 +1,8 @@
 """Push alerts to an ntfy topic, so whoever runs the web page hears about problems."""
 from __future__ import annotations
 
+from aoscs import USER_AGENT
+
 import os
 import queue
 import re
@@ -29,7 +31,7 @@ def _print(line: str) -> None:
 
 
 def _post(url: str, title: str, message: str, token: str | None) -> None:
-    headers = {"Title": title}
+    headers = {"Title": title, "User-Agent": USER_AGENT}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url, data=message.encode("utf-8", "replace"), headers=headers, method="POST")

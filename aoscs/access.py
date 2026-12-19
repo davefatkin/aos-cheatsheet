@@ -7,6 +7,8 @@ the team's published keys, using only the standard library.
 """
 from __future__ import annotations
 
+from aoscs import USER_AGENT
+
 import base64
 import hashlib
 import hmac
@@ -52,7 +54,7 @@ def _int(part: str) -> int:
 
 
 def _get_json(url: str):
-    with urllib.request.urlopen(urllib.request.Request(url), timeout=TIMEOUT) as r:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT}), timeout=TIMEOUT) as r:
         return json.loads(r.read())
 
 

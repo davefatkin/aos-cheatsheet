@@ -195,3 +195,23 @@ def test_keys_refresh_hourly_and_rotation_is_not_starved():
     with pytest.raises(AccessError):
         v.verify(sign({"alg": "RS256", "kid": "zz"}, claims(exp=NOW + 9000)))
     assert len(calls) == 3           # unknown kid after 60 s may refetch
+
+
+def test_key_fetch_names_the_app(monkeypatch):
+    import io
+    import aoscs.access as acc
+    seen = {}
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def urlopen(req, timeout=None):
+        seen["ua"] = req.get_header("User-agent")
+        return Resp(b'{"keys": []}')
+    monkeypatch.setattr(acc.urllib.request, "urlopen", urlopen)
+    acc._get_json("https://lorem.cloudflareaccess.com/cdn-cgi/access/certs")
+    assert seen["ua"].startswith("aos-cheatsheet/")
