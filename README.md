@@ -112,6 +112,8 @@ Types are `core`, `profiles`, `errata`, `faction`, `tactic`, and `universal`. Ke
 
 `python -m aoscs serve` runs a small web page where people paste their list and download the sheet. It uses your rule files the same way the command line does, so everyone's sheet gets your overrides, aliases, and core rules. If a name in a list doesn't match, the page shows the closest matches so they can pick one, or leave that unit off.
 
+Another page can link straight to it with a list filled in: put the list after `#list=` at the end of the address, encoded with `encodeURIComponent`. The part after `#` never reaches the server. The page fills the box and waits for the person to press the button; it never makes a sheet on its own.
+
 It has no login of its own. It can check a Cloudflare Access token on every request (the two `ACCESS_` settings below); without them it won't start unless you pass `--no-access-check`. Only do that where you trust everyone who can reach the port, or where something in front of it handles logins.
 
 To try it on your own machine:

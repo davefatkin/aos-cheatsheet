@@ -718,3 +718,38 @@ def test_override_housekeeping_stays_off_club_sheets(tmp_path, local):
         assert len([s for s in hh.sent if s[1] == "Override needs attention"]) == 1   # once an hour
     finally:
         hh.close()
+
+
+def _dump_dom(url: str) -> str:
+    import subprocess
+    from aoscs.fit import find_chrome
+    try:
+        chrome = find_chrome()
+    except Exception:
+        pytest.skip("no chromium")
+    out = subprocess.run([str(chrome), "--headless", "--no-sandbox", "--disable-gpu", "--no-first-run",
+                          "--disable-dev-shm-usage", "--dump-dom", url],
+                         capture_output=True, text=True, timeout=60)
+    return out.stdout
+
+
+def test_page_reads_a_list_from_the_fragment_but_never_builds(h):
+    import urllib.parse
+    page = h.request("GET", "")[2].decode()
+    assert "#list=" in page and "history.replaceState" in page
+    prefill = page.split("function prefill()")[1].split("\n}\n")[0]
+    assert "submit" not in prefill and "fetch" not in prefill
+    # Too long for the box, so the page says it cut the end, which shows in the DOM
+    text = "Sylvaneth\nBranchwych (130)\n" + "x" * 21000
+    dom = _dump_dom(f"http://127.0.0.1:{h.port}/#list={urllib.parse.quote(text, safe='')}")
+    assert 'id="list-cut"' in dom
+    cut = dom.split('id="list-cut"')[0].rsplit("<p", 1)[1] + dom.split('id="list-cut"')[1].split("</p>")[0]
+    assert "hidden" not in cut and "20,000 characters fit" in cut
+    assert h.calls == []
+
+
+def test_page_ignores_a_fragment_that_does_not_decode(h):
+    dom = _dump_dom(f"http://127.0.0.1:{h.port}/#list=%E0%A4%A")
+    cut = dom.split('id="list-cut"')[0].rsplit("<p", 1)[1] + dom.split('id="list-cut"')[1].split("</p>")[0]
+    assert dom and "hidden" in cut
+    assert h.calls == []
