@@ -58,11 +58,14 @@ def _validate() -> list[str]:
 
 
 def known_factions(data_dir: Path) -> dict[str, set[str]]:
-    """Faction names and their Army of Renown names, from the data's catalog file names."""
+    """Faction names and their Army of Renown names, from the data's catalog file names. Only a name with
+    its own "<Faction>.cat" counts: one with just a Library (Orruk Warclans, since it was split) can't be built."""
     known: dict[str, set[str]] = {}
-    for cat_file in Path(data_dir).glob("*.cat"):
+    cats = list(Path(data_dir).glob("*.cat"))
+    playable = {p.stem for p in cats if " - " not in p.stem}
+    for cat_file in cats:
         faction, _, rest = cat_file.stem.partition(" - ")
-        if faction in ("Lores", "Regiments of Renown"):
+        if faction in ("Lores", "Regiments of Renown") or faction not in playable:
             continue
         known.setdefault(faction, set())
         if rest and rest != "Library" and "[LEGENDS" not in rest:

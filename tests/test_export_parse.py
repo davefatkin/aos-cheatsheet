@@ -158,3 +158,26 @@ def test_unit_points_include_enhancements_for_every_app():
                                   ("sample-sigdex.txt", 1, 410), ("sample-warnexus.txt", 2, 130)):
         s = parse_export((FX / fixture).read_text())
         assert s.units[unit].enhancements and s.units[unit].points == points, fixture
+
+
+def test_parent_faction_before_the_faction_on_the_pipe_line():
+    # The GW app puts the old parent first for split factions: "Orruk Warclans | Ironjawz | Ironjawz Brawl"
+    raw = (FX / "sample-gwapp-old.txt").read_text()
+    s = parse_export(raw.replace("Grand Alliance Order | Testfaction | Test Formation",
+                                 "Parent Warclans | Testfaction | Test Formation"), KNOWN)
+    assert (s.faction, s.formation) == ("Testfaction", "Test Formation") and s.unparsed == []
+    # and with the formation on its own line
+    s = parse_export(raw.replace("Grand Alliance Order | Testfaction | Test Formation",
+                                 "Parent Warclans | Testfaction\nTest Formation"), KNOWN)
+    assert (s.faction, s.formation) == ("Testfaction", "Test Formation") and s.unparsed == []
+    # an Army of Renown in the formation slot still reads as one
+    s = parse_export(raw.replace("Grand Alliance Order | Testfaction | Test Formation",
+                                 "Parent Warclans | Testfaction | Test Host"), KNOWN)
+    assert (s.faction, s.army_of_renown, s.formation) == ("Testfaction", "Test Host", None)
+
+
+def test_unknown_first_field_is_kept_when_the_second_is_not_a_faction():
+    raw = (FX / "sample-gwapp-old.txt").read_text()
+    s = parse_export(raw.replace("Grand Alliance Order | Testfaction | Test Formation",
+                                 "Testfaction | Test Formation"), KNOWN)
+    assert (s.faction, s.formation) == ("Testfaction", "Test Formation")
