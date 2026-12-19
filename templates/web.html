@@ -141,7 +141,7 @@ select { font: 15px var(--sans); padding: .45em .5em; border: 1px solid var(--ru
     </div>
     <div class="actions">
       <a class="button" id="r-download">Download PDF</a>
-      <a class="quiet button" id="r-open" target="_blank" rel="noopener noreferrer" hidden>Open PDF</a>
+      <a class="quiet button" id="r-open" target="_blank" rel="noopener noreferrer">Open PDF</a>
       <button type="button" class="quiet" id="r-back">Change something</button>
     </div>
   </div>
@@ -232,7 +232,6 @@ function renderResult(r) {
   $("r-facts").textContent = r.faction + ", " + r.pages + " pages, " + r.columns + " columns at " + r.font + "pt";
   $("r-download").setAttribute("href", r.url + "?dl=1");
   $("r-open").setAttribute("href", r.url);
-  $("r-open").hidden = wide.matches;
   $("r-proof").hidden = !wide.matches;
   if (wide.matches) $("r-pdf").setAttribute("src", r.url + "#view=FitH");
   else $("r-pdf").removeAttribute("src");

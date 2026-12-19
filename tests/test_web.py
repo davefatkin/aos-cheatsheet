@@ -677,3 +677,9 @@ def test_intro_names_every_export_we_read(h):
     page = h.request("GET", "")[2].decode()
     assert "Age of Sigmar app, Sigdex, New Recruit, or War Nexus" in page
     assert "New Recruit" in web.TOO_MANY_UNMATCHED
+
+
+def test_open_pdf_shows_on_every_screen(h):
+    page = h.request("GET", "")[2].decode()
+    tag = page.split('id="r-open"')[1].split(">")[0]
+    assert "hidden" not in tag and '"r-open").hidden' not in page
