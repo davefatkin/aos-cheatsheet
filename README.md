@@ -12,7 +12,7 @@ The sheet has:
 - a compact warscroll for each unit (stats, weapons, keywords, and passive abilities)
 - a notes box, if you want one
 
-I used to make these by hand in Word before events. This does the same thing in a few seconds and keeps up with rules updates.
+I used to make these by hand in Word before events. This does the same thing in a few seconds and keeps up with rules updates. There's also a small [web page](#a-web-page-for-your-club) you can run for your club, so people who'd rather not touch a terminal can make their own.
 
 ## How it works
 
@@ -88,7 +88,7 @@ warscrolls = true
 | Code | Meaning |
 |---|---|
 | 0 | Built the PDF. This includes a sheet that runs past two pages; the output says so and lists the biggest sections. |
-| 2 | Bad command-line usage, such as a mistyped option. |
+| 2 | Bad command-line usage, such as a mistyped option, or `serve` started without its Access settings. |
 | 3 | An override's text wasn't found in its source PDF (`build` and `check-overrides`). |
 | 4 | A download failed: aos-data with no cached copy (check the `--ref` name and your connection), or a GW PDF in `ingest`. |
 | 5 | The faction or Army of Renown wasn't found in the data. Usually the pasted export doesn't start with the list's header line. |
@@ -114,11 +114,19 @@ Types are `core`, `profiles`, `errata`, `faction`, `tactic`, and `universal`. Ke
 
 It has no login of its own. I run mine behind Cloudflare Access, and the page checks the Access token on every request, so it needs your team domain and the Access application's AUD tag. Without them it won't start, unless you pass `--no-access-check`. Only do that where you trust everyone who can reach the port.
 
+To try it on your own machine:
+
+```sh
+python -m aoscs serve --no-access-check
+```
+
+and open http://127.0.0.1:8080. `--host` and `--port` change where it listens; it only listens on your own machine unless you say otherwise.
+
 | Setting | What it does |
 |---|---|
 | `ACCESS_TEAM_DOMAIN` | your Access team domain, like `yourteam.cloudflareaccess.com` |
 | `ACCESS_AUD` | the AUD tag of the Access application in front of the page |
-| `NTFY_URL` | an [ntfy](https://ntfy.sh) topic for alerts: names that didn't match, problems on the server's side, and the aos-data branch in your `config.toml` going away or being merged into `main` |
+| `NTFY_URL` | an [ntfy](https://ntfy.sh) topic for alerts: names that didn't match, problems on the server's side, aos-data downloads falling back to the cached copy, and the aos-data branch in your `config.toml` going away or being merged into `main` (checked once a day) |
 | `NTFY_TOKEN` | the access token for that topic, if it needs one |
 | `NTFY_SHEETS` | set to `1` to also hear about every sheet made |
 
@@ -140,13 +148,22 @@ services:
     volumes:
       - ./cheatsheet-data:/data:ro
       - ./cheatsheet-data/.cache/aos-data:/data/.cache/aos-data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz')"]
+      interval: 30s
 ```
 
-The rule files are mounted read-only; only the aos-data download folder is writable, and it has to exist before the first start.
+The rule files are mounted read-only; only the aos-data download folder is writable, and it has to exist before the first start. Don't add `init: true`: the server is meant to be the container's first process, where it keeps its environment (and your ntfy token) unreadable to the Chromium it runs, stops cleanly, and cleans up after Chromium itself.
 
 Put it behind your reverse proxy rather than publishing the port. Sheets are kept for an hour, each person can make 20 in ten minutes, and pasted lists are capped at a size no real export comes near.
 
-To copy your rule files to the server, run `scripts/sync-server.sh user@host:path/to/cheatsheet-data`. It sends `config.toml`, `aliases.toml`, `overrides.toml`, `core-rules.md`, `sources.toml`, and the ingested GW PDF text, replacing what's there. The server downloads aos-data itself.
+If Cloudflare is in front of it:
+
+- In the Access application, set the cookie's SameSite attribute to Lax.
+- Make sure no cache rule ignores the page's `Cache-Control: no-store`, or a sheet could be served from Cloudflare's cache after it's gone. A rule that caches other files on the same hostname should leave out the page's path.
+- Turn Rocket Loader off for it. The page pins its script by hash, and Rocket Loader rewrites scripts, which stops the page working.
+
+To copy your rule files to the server, run `scripts/sync-server.sh user@host:path/to/cheatsheet-data`. It sends `config.toml`, `aliases.toml`, `overrides.toml`, `core-rules.md`, `sources.toml`, and the ingested GW PDF text, replacing what's there, and it won't run against a destination with no folder after the colon. The server downloads aos-data itself.
 
 ## Tests
 
@@ -155,7 +172,7 @@ python -m venv .venv && .venv/bin/pip install pytest
 .venv/bin/pytest
 ```
 
-The tests use made-up placeholder data. One integration test builds a real list and is skipped unless the aos-data cache exists.
+The tests use made-up placeholder data. Two end-to-end tests build a real list, one from the command line and one through the web page, and are skipped unless the aos-data cache exists.
 
 ## Legal
 
