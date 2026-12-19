@@ -122,12 +122,14 @@ def test_check_ref_default_get_json_sends_github_accept(monkeypatch):
 
     def urlopen(req, timeout=None):
         seen[req.full_url] = (req.get_header("Accept"), timeout)
+        seen["ua"] = req.get_header("User-agent")
         return Resp(b'{"ahead_by": 5}')
 
     monkeypatch.setattr(dw.urllib.request, "urlopen", urlopen)
     assert check_ref(REF).state == "ok"
     c, _ = urls()
     assert seen[c] == ("application/vnd.github+json", 30)
+    assert seen["ua"].startswith("aos-cheatsheet/")
 
 
 def flaky_watch(responses):

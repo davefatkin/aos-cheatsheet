@@ -237,3 +237,25 @@ def test_held_back_notice_does_not_block_in_background():
     n.alert("Sheet made", "b", dedupe=False, limited=True)
     assert _t.time() - start < 0.5
     gate.set()
+
+
+def test_requests_name_the_app_not_python(monkeypatch):
+    import aoscs
+    seen = {}
+
+    class Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b""
+
+    def urlopen(req, timeout=None):
+        seen["ua"] = req.get_header("User-agent")
+        return Resp()
+    monkeypatch.setattr(notify.urllib.request, "urlopen", urlopen)
+    Notifier("https://push.example/topic", "tk_x", log=lambda s: None).alert("t", "m")
+    assert seen["ua"] == aoscs.USER_AGENT and seen["ua"].startswith("aos-cheatsheet/")
