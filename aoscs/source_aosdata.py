@@ -218,7 +218,30 @@ def _parse(path: Path) -> ET.Element:
     return ET.parse(path).getroot()
 
 
-def load_catalog(data_dir: Path, faction: str, army_of_renown: str | None = None) -> Catalog:
+_HANDBOOK_YEARS = re.compile(r"\b\d{4}-\d{2}\b")
+
+
+def _handbooks(roots) -> dict[str, str]:
+    """The General's Handbooks the data knows, as id -> years ("2026-27")."""
+    return {e.get("id"): m.group() for r in roots for e in r.iter()
+            if _ns(e.tag) == "forceEntry" and "General's Handbook" in (e.get("name") or "")
+            and (m := _HANDBOOK_YEARS.search(e.get("name")))}
+
+
+def _out_of_season(el: ET.Element, handbooks: dict[str, str], years: str | None) -> bool:
+    """Whether el is hidden, and shown only for handbooks other than this one. Last season's tables stay
+    in the data that way. Something hidden for any other reason isn't this function's business."""
+    if el.get("hidden") != "true":
+        return False
+    shown_for = {handbooks[c.get("childId")] for holder in _kids(el, "modifiers") + _kids(el, "modifierGroups")
+                 for c in holder.iter() if _ns(c.tag) == "condition" and c.get("childId") in handbooks}
+    return bool(shown_for) and years not in shown_for
+
+
+def load_catalog(data_dir: Path, faction: str, army_of_renown: str | None = None,
+                 handbook: str | None = None) -> Catalog:
+    """Enhancements and formations come from the season of the handbook the list names, or from the newest
+    one in the data when the list doesn't name one the data has."""
     data_dir = Path(data_dir)
     roots: dict[str, ET.Element] = {}
     for p in sorted(data_dir.glob("*.gst")) + sorted(data_dir.glob("*.cat")):
@@ -270,8 +293,20 @@ def load_catalog(data_dir: Path, faction: str, army_of_renown: str | None = None
     lores: dict[str, list[Ability]] = {}
     ambiguous: dict[str, list[list[Ability]]] = {}
 
+    handbooks = _handbooks(r for fname, r in roots.items() if fname.endswith(".gst"))
+    named = _HANDBOOK_YEARS.search(handbook or "")
+    years = named.group() if named and named.group() in handbooks.values() else max(handbooks.values(), default=None)
+
+    def in_season(el: ET.Element):
+        """el and everything in it, without the parts that belong to another season."""
+        if _out_of_season(el, handbooks, years):
+            return
+        yield el
+        for child in el:
+            yield from in_season(child)
+
     def entries_under(group: ET.Element, depth: int = 0):
-        for e in group.iter():
+        for e in in_season(group):
             if _ns(e.tag) == "selectionEntry":
                 yield e
             elif _ns(e.tag) == "entryLink" and depth < 4:
@@ -279,7 +314,8 @@ def load_catalog(data_dir: Path, faction: str, army_of_renown: str | None = None
                 if t is None:
                     continue
                 if e.get("type") == "selectionEntry":
-                    yield t
+                    if not _out_of_season(t, handbooks, years):
+                        yield t
                 elif e.get("type") == "selectionEntryGroup":
                     yield from entries_under(t, depth + 1)
 
@@ -301,12 +337,15 @@ def load_catalog(data_dir: Path, faction: str, army_of_renown: str | None = None
                     continue
                 if gname.startswith("Battle Formations"):
                     for e in _kids_entries(group):
+                        if _out_of_season(e, handbooks, years):
+                            continue
                         formations[e.get("name", "").strip()] = _abilities(e, e.get("name", "").strip())
                     continue
                 if gname in LORE_GROUPS:
                     for e in _kids_entries(group):
                         lname = e.get("name", "").strip()
-                        lores[lname] = lore_abilities(e, lname)
+                        if abil := lore_abilities(e, lname):   # nothing left: another season's lore
+                            lores[lname] = abil
                     continue
                 for e in entries_under(group):
                     ename = e.get("name", "").strip()

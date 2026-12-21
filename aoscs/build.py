@@ -164,7 +164,7 @@ def run(text: str, opts: BuildOptions, *, fetch=source_aosdata.fetch, fit=fit_mo
     notices += [f"unrecognized export line: {line}" for line in spec.unparsed]
     result = BuildResult("ok", notices=notices, fell_back=fell_back, ref=ref, name=spec.name, faction=spec.faction)
     try:
-        cat = load_catalog(data, spec.faction, spec.army_of_renown)
+        cat = load_catalog(data, spec.faction, spec.army_of_renown, spec.ghb)
     except CatalogError as e:
         result.status, result.errors = "no_faction", [str(e)]
         return result

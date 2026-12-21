@@ -66,7 +66,7 @@ Options:
 | `--ref BRANCH` | use a different aos-data branch, tag, or commit |
 | `--refresh` | download the data again even if the cache is recent |
 
-If a unit or enhancement name in your export doesn't match the data, the build stops and lists the closest matches. It never guesses. Add the right name to `local/aliases.toml` and run it again:
+If a unit or enhancement name in your export doesn't match the data, the build stops and lists the closest matches. It never guesses. Enhancements, formations, and lores come from the General's Handbook season your list names, so one that only last season had counts as unmatched. Add the right name to `local/aliases.toml` and run it again:
 
 ```toml
 [aliases]
