@@ -44,7 +44,7 @@ def test_duplicate_enhancement_dedup_and_ambiguous(fx_data):
     c = load_catalog(fx_data, "Testfaction")
     assert c.enhancements["Test Relic"][1][0].effect == "Lorem relic effect."
     assert len(c.enhancements["Test Relic"][1]) == 1
-    assert c.ambiguous == set()
+    assert c.ambiguous == {}
 
 
 def _tarball(files: dict[str, str]) -> bytes:

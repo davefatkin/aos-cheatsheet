@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from aoscs.model import Ability, Army, ArmyUnit, Catalog, ListSpec, UnitEntry, Warscroll
+from aoscs.overrides import Override, settles
 
 
 @dataclass
@@ -87,9 +88,12 @@ def _relabel(abilities: list[Ability], label: str) -> list[Ability]:
     return [replace(a, label=label) for a in abilities]
 
 
-def resolve(spec: ListSpec, cat: Catalog, aliases: dict[str, str]) -> Army:
+def resolve(spec: ListSpec, cat: Catalog, aliases: dict[str, str], overrides: list[Override] | None = None) -> Army:
+    """The overrides are only read here, to see whether they settle an enhancement the data has two texts for;
+    overrides.apply() is what changes the army."""
     unresolved: list[Unresolved] = []
     warnings: list[str] = []
+    settled: set[str] = set()
 
     unit_m = _Matcher(list(cat.units), aliases)
     any_unit_m = _Matcher(list(cat.all_units), aliases)
@@ -131,9 +135,11 @@ def resolve(spec: ListSpec, cat: Catalog, aliases: dict[str, str]) -> Army:
             if found and enh_m.find(enh) is None and normalize(enh) in {normalize(o) for o in cat.units[found].options}:
                 continue  # a wargear or champion choice on the unit, not an enhancement
             e = need("enhancement", enh_m, enh)
-            if e and e in cat.ambiguous:
+            if e and e in cat.ambiguous and settles(e, [cat.enhancements[e][1], *cat.ambiguous[e]], overrides or []):
+                settled.add(e)
+            if e and e in cat.ambiguous and e not in settled:
                 unresolved.append(Unresolved("enhancement", enh, [
-                    f"ambiguous: '{e}' has two different texts in the data; add a manual override"]))
+                    f"ambiguous: '{e}' has two different texts in the data; add an override for 'enhancement:{e}'"]))
             elif e:
                 label = entry.name or found
                 enhancements.append((label, e, _relabel(cat.enhancements[e][1], label)))
@@ -203,4 +209,4 @@ def resolve(spec: ListSpec, cat: Catalog, aliases: dict[str, str]) -> Army:
     return Army(spec=spec, units=units, enhancements=enhancements, formation=formation,
                 battle_traits=[replace(a) for a in cat.battle_traits], spells=spells, prayers=prayers,
                 manifestations=manifestations, terrain=terrain, tactic_cards=cards, warnings=warnings,
-                ror_abilities=ror_abilities)
+                ror_abilities=ror_abilities, settled=settled)

@@ -13,7 +13,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from aoscs.model import Ability, Catalog, TacticCard, Warscroll, Weapon
-from aoscs.overrides import canon
+from aoscs.overrides import canon, same_text
 from aoscs.timing import parse_timing
 
 REPO = "opengameproject/aos-data"
@@ -268,7 +268,7 @@ def load_catalog(data_dir: Path, faction: str, army_of_renown: str | None = None
     enhancements: dict[str, tuple[str, list[Ability]]] = {}
     formations: dict[str, list[Ability]] = {}
     lores: dict[str, list[Ability]] = {}
-    ambiguous: set[str] = set()
+    ambiguous: dict[str, list[list[Ability]]] = {}
 
     def entries_under(group: ET.Element, depth: int = 0):
         for e in group.iter():
@@ -314,10 +314,8 @@ def load_catalog(data_dir: Path, faction: str, army_of_renown: str | None = None
                     if not abil:
                         continue
                     if ename in enhancements:
-                        prev = enhancements[ename][1]
-                        if [(a.name, canon(a.effect), canon(a.declare)) for a in prev] != \
-                                [(a.name, canon(a.effect), canon(a.declare)) for a in abil]:
-                            ambiguous.add(ename)  # only an error if a list actually picks it
+                        if not same_text(enhancements[ename][1], abil):
+                            ambiguous.setdefault(ename, []).append(abil)  # only an error if a list actually picks it
                         continue
                     enhancements[ename] = (gname, abil)
 
