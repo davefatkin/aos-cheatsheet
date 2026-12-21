@@ -119,6 +119,8 @@ page = 1
 
 Overrides apply to every list you build. If a list doesn't use the target, the build just mentions it.
 
+Sometimes aos-data has two different texts for one enhancement, and a list that takes it stops with "two different texts in the data". A `replace` override with the right text settles it. Keep it until the build tells you to delete it, which happens once aos-data's texts agree.
+
 ### Actions
 
 | Action | Use it to | Fields |

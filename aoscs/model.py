@@ -123,7 +123,7 @@ class Catalog:
     sha: str | None
     date: str | None
     ror_abilities: dict[str, list[Ability]] = field(default_factory=dict)
-    ambiguous: set[str] = field(default_factory=set)
+    ambiguous: dict[str, list[list[Ability]]] = field(default_factory=dict)  # enhancement -> its other texts
 
 
 # --- resolved army -------------------------------------------------------------
@@ -152,6 +152,7 @@ class Army:
     tactic_cards: list[TacticCard]
     warnings: list[str]
     ror_abilities: list[Ability] = field(default_factory=list)
+    settled: set[str] = field(default_factory=set)  # ambiguous enhancements that an override decided
 
 
 # --- sheet -----------------------------------------------------------------------

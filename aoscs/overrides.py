@@ -184,6 +184,29 @@ def _set_fields(ab: Ability, ov: Override) -> Ability:
     return replace(ab, **changes, overridden=True, origin=_origin(ov), cite=_cite(ov))
 
 
+def same_text(a: list[Ability], b: list[Ability]) -> bool:
+    return [(x.name, canon(x.effect), canon(x.declare)) for x in a] == \
+        [(x.name, canon(x.effect), canon(x.declare)) for x in b]
+
+
+def settles(name: str, versions: list[list[Ability]], ovs: list[Override]) -> bool:
+    """Whether the overrides for this enhancement leave every version the data has of it reading the same."""
+    results = []
+    for version in versions:
+        abilities = list(version)
+        for ov in ovs:
+            kind, _, target = ov.target.partition(":")
+            i = next((i for i, a in enumerate(abilities) if a.name == ov.ability), None)
+            if kind != "enhancement" or target.strip() != name or i is None:
+                continue
+            if ov.action == "remove":
+                abilities.pop(i)
+            elif ov.action == "replace":
+                abilities[i] = _set_fields(abilities[i], ov)
+        results.append(abilities)
+    return all(same_text(results[0], r) for r in results[1:])
+
+
 def apply(army: Army, ovs: list[Override]) -> tuple[Army, list[str]]:
     army = copy.deepcopy(army)
     warns: list[str] = []
@@ -260,7 +283,8 @@ def apply(army: Army, ovs: list[Override]) -> tuple[Army, list[str]]:
                 if ov.action == "remove":
                     lst.pop(i)
                 elif ov.action == "replace":
-                    if _same(ab, ov):
+                    settled = kind == "enhancement" and ov.target.partition(":")[2].strip() in army.settled
+                    if _same(ab, ov) and not settled:   # a settled one is still needed: the data's other text differs
                         warns.append(f"override {ov.where} matches data; delete it")
                     else:
                         lst[i] = _set_fields(ab, ov)

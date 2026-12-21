@@ -1,6 +1,7 @@
 import pytest
 
 from aoscs.model import ListSpec, RoREntry, UnitEntry
+from aoscs.overrides import Override, apply
 from aoscs.resolve import ResolveError, load_aliases, normalize, resolve
 from aoscs.source_aosdata import load_catalog
 
@@ -102,6 +103,36 @@ def test_ambiguous_enhancement_fails_only_when_used(fx_data):
         resolve(spec(units=["Test Hero"], enh={"Test Hero": ["Twin Trait"]}, formation=None, spell_lore=None,
                      manifestation_lore=None, terrain=()), amb, {})
     assert e.value.unresolved[0].kind == "enhancement" and "ambiguous" in e.value.unresolved[0].candidates[0]
+
+
+def twin_trait(fx_data, *ovs):
+    """A list that takes Twin Trait, which the data has with two different texts."""
+    amb = load_catalog(fx_data, "Ambiguous")
+    amb.units["Test Hero"] = load_catalog(fx_data, "Testfaction").units["Test Hero"]
+    return resolve(spec(units=["Test Hero"], enh={"Test Hero": ["Twin Trait"]}, formation=None, spell_lore=None,
+                        manifestation_lore=None, terrain=()), amb, {}, list(ovs))
+
+
+# the override settles it whichever copy the data lists first, and is never called a leftover
+@pytest.mark.parametrize("effect", ["Lorem version one.", "Lorem version two.", "Lorem version three."])
+def test_override_settles_ambiguous_enhancement(fx_data, effect):
+    ov = Override("enhancement:Twin Trait", "replace", ability="Twin Trait", effect=effect)
+    army, notes = apply(twin_trait(fx_data, ov), [ov])
+    [(_, name, [ab])] = army.enhancements
+    assert (name, ab.effect, ab.overridden) == ("Twin Trait", effect, True)
+    assert not any("delete it" in n for n in notes)
+
+
+@pytest.mark.parametrize("ov", [
+    Override("enhancement:Twin Trait", "replace", ability="Twin Trait", keywords="Lorem"),   # texts still differ
+    Override("enhancement:Twin Trait", "replace", ability="Other", effect="Lorem."),
+    Override("enhancement:Soft Twin", "replace", ability="Twin Trait", effect="Lorem."),
+    Override("unit:Twin Trait", "replace", ability="Twin Trait", effect="Lorem."),
+])
+def test_override_that_leaves_the_texts_different_does_not_settle(fx_data, ov):
+    with pytest.raises(ResolveError) as e:
+        twin_trait(fx_data, ov)
+    assert "enhancement:Twin Trait" in e.value.unresolved[0].candidates[0]   # says what to override
 
 
 def test_units_shown_by_export_name(cat):

@@ -1,4 +1,5 @@
 import warnings
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -178,3 +179,26 @@ def test_known_factions_are_the_ones_with_their_own_catalog():
     known = known_factions(Path(__file__).parent / "fixtures/aosdata")
     assert known["Testfaction"] == {"Test Host"}
     assert "Otherfaction" not in known
+
+
+def test_override_settles_two_texts_in_the_data(env, monkeypatch):
+    run, local, rendered = env
+    real = build.load_catalog
+
+    def two_texts(*args):
+        cat = real(*args)
+        abilities = cat.enhancements["Test Relic"][1]
+        cat.ambiguous = {"Test Relic": [[replace(abilities[0], effect="Lorem other text.")]]}
+        return cat
+
+    monkeypatch.setattr(build, "load_catalog", two_texts)
+    text = make_list(extra=" • Test Relic")
+    assert run(text).status == "unmatched"
+    (local / "overrides.toml").write_text('''[[override]]
+target = "enhancement:Test Relic"
+ability = "Test Relic"
+action = "replace"
+effect = "Lorem settled text."
+''')
+    assert run(text).status == "ok"
+    assert "Lorem settled text." in rendered[-1]
